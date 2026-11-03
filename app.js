@@ -5,6 +5,9 @@ const audio = element("audio");
 let timelineRows = [];
 let selectedMark = null;
 let marks = [];
+let ranges = [];
+let rangeStart = null;
+let draftMark = null;
 let notes = {};
 let deletedNotes = [];
 const noteRetention = 15 * 24 * 60 * 60 * 1000;
@@ -77,6 +80,10 @@ function saveMarks() {
 
 function restoreMarks() {
   marks = [];
+  ranges = [];
+  selectedRanges.clear();
+  rangeStart = null;
+  draftMark = null;
   notes = {};
   deletedNotes = [];
   element("storage").className = "sr-only";
@@ -89,9 +96,12 @@ function restoreMarks() {
     Object.entries(saved?.notes || {}).forEach(([time, content]) => {
       if (Number.isFinite(Number(time)) && Number(time) >= 0 && typeof content === "string") notes[time] = content;
     });
+    ranges = validRanges(saved?.ranges).filter((range) => range.end <= audio.duration);
+    draftMark = Number.isFinite(saved?.draftMark) && saved.draftMark >= 0 && saved.draftMark <= audio.duration ? saved.draftMark : null;
     deletedNotes = cleanDeletedNotes(saved?.deletedNotes);
     const position = Number.isFinite(saved.position) ? saved.position : 0;
-    audio.currentTime = Math.max(0, Math.min(position, audio.duration));
+    pendingResumePosition = Math.max(0, Math.min(position, audio.duration));
+    resumeSavedPosition();
     if ([0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].includes(saved.rate)) {
       element("speed").value = String(saved.rate);
       audio.playbackRate = saved.rate;
@@ -107,7 +117,7 @@ function restoreMarks() {
 }
 
 function currentSession() {
-  return { marks: [...marks], notes: { ...notes }, deletedNotes: deletedNotes.map((note) => ({ ...note })), position: audio.currentTime || 0, rate: Number(element("speed").value), rowLength: Number(element("row-length").value), updatedAt: Date.now() };
+  return { ranges: ranges.map((range) => ({ ...range })), draftMark, marks: [...marks], notes: { ...notes }, deletedNotes: deletedNotes.map((note) => ({ ...note })), position: pendingResumePosition ?? (audio.currentTime || 0), rate: Number(element("speed").value), rowLength: Number(element("row-length").value), updatedAt: Date.now() };
 }
 
 function cleanDeletedNotes(entries) {
@@ -127,22 +137,47 @@ function checkpoint() {
   if (typeof persistSession === "function") persistSession(storageKey, session);
 }
 
-function seek(time) {
-  if (!ready) return;
-  audio.currentTime = Math.min(audio.duration, Math.max(0, time));
-  updateProgress();
+let queuedSeek = null;
+let pendingResumePosition = null;
+function resumeSavedPosition() {
+  // Metadata alone does not mean the decoder has a frame available for seeking.
+  if (pendingResumePosition === null || audio.readyState < 2 || audio.error) return;
+  const position = pendingResumePosition;
+  pendingResumePosition = null;
+  if (Math.abs(position - audio.currentTime) > .01) seek(position);
 }
+function seek(time) {
+  if (!ready || !Number.isFinite(time) || !Number.isFinite(audio.duration)) return;
+  const target = Math.min(audio.duration, Math.max(0, time));
+  if (audio.readyState < 2) { pendingResumePosition = target; return; }
+  if (audio.seeking) { queuedSeek = target; return; }
+  queuedSeek = null;
+  if (Math.abs(target - audio.currentTime) <= .01) return;
+  try { audio.currentTime = target; updateProgress(); }
+  catch { announce("暂时无法跳转，请等待媒体读取完成后重试。", true); }
+}
+audio.addEventListener("seeked", () => {
+  const target = queuedSeek;
+  queuedSeek = null;
+  if (target !== null) seek(target);
+});
+for (const name of ["loadeddata", "canplay"]) audio.addEventListener(name, resumeSavedPosition);
 
 function renderMarks() {
   if (typeof renderVideoMarks === "function") renderVideoMarks();
-  element("timeline").replaceChildren();
+  const scrollX = window.scrollX, scrollY = window.scrollY;
+  const timeline = element("timeline");
+  const oldHeight = timeline.getBoundingClientRect().height;
+  timeline.style.minHeight = `${oldHeight}px`;
+  const fragment = document.createDocumentFragment();
   timelineRows = [];
   element("empty").hidden = ready;
   element("count").textContent = `${marks.length} 个标记`;
   updateSelection();
-  if (!ready) return;
+  if (!ready) { timeline.replaceChildren(); timeline.style.minHeight = ""; return; }
   const span = Number(element("row-length").value);
   const rowCount = Math.ceil(audio.duration / span);
+  const trackWidth = Math.max(1, timeline.clientWidth - 44);
   for (let index = 0; index < rowCount; index += 1) {
     const start = index * span;
     const end = Math.min(start + span, audio.duration);
@@ -173,12 +208,16 @@ function renderMarks() {
     slider.step = "0.01";
     slider.setAttribute("aria-label", `第 ${index + 1} 行，${formatTime(start)} 至 ${formatTime(end)}`);
     slider.addEventListener("input", () => seek(Number(slider.value)));
+    slider.addEventListener("change", () => placeDraft(Number(slider.value)));
+    slider.addEventListener("click", () => { if (draftMark !== Number(slider.value)) placeDraft(Number(slider.value)); });
+    slider.addEventListener("dblclick", () => { const range = rangeAt(audio.currentTime); if (range) openRangeNote(range); });
     row.append(labels, markerViewport, bridges, slider);
-    element("timeline").append(row);
+    fragment.append(row);
+    renderRangeBands(row, start, end);
     const laneEnds = [];
-    marks.filter((time) => time >= start && (time < end || (index === rowCount - 1 && time === end))).forEach((time) => {
+    navigationMarks().filter((time) => time >= start && (time < end || (index === rowCount - 1 && time === end))).forEach((time) => {
       const position = (time - start) / (end - start);
-      const pixel = position * Math.max(1, markers.clientWidth);
+      const pixel = position * trackWidth;
       let lane = laneEnds.findIndex((last) => pixel - last >= 44);
       if (lane === -1) lane = laneEnds.length;
       laneEnds[lane] = pixel;
@@ -189,6 +228,7 @@ function renderMarks() {
       shape.setAttribute("class", "marker-shape");
       bridge.append(shape);
       bridge.dataset.time = String(time);
+      bridge.classList.toggle("draft-marker", time === draftMark && !marks.includes(time));
       bridge.style.left = `${position * 100}%`;
       bridges.append(bridge);
       bridgeEntries.push({ bridge, shape, lane });
@@ -198,12 +238,12 @@ function renderMarks() {
       marker.style.bottom = `${lane * markerLaneHeight}px`;
       marker.dataset.time = String(time);
       marker.setAttribute("aria-label", `跳转并打开 ${formatTime(time)} 的笔记`);
-      marker.title = `${formatTime(time)} · ${notes[time] ? "查看笔记" : "添加笔记"}`;
+      marker.title = `${formatTime(time)} · ${time === draftMark ? "临时定位" : notes[time] ? "查看笔记" : "添加笔记"}`;
       marker.addEventListener("click", () => {
         selectedMark = time;
         seek(time);
         updateSelection();
-        openNote(time);
+        if (marks.includes(time)) openNote(time);
       });
       markers.append(marker);
     });
@@ -226,15 +266,20 @@ function renderMarks() {
       });
     };
     markerViewport.addEventListener("scroll", updateBridges, { passive: true });
-    updateBridges();
-    timelineRows.push({ row, slider, start, end });
+    timelineRows.push({ row, slider, start, end, updateBridges, markerViewport });
   }
+  timeline.replaceChildren(fragment);
+  timeline.style.minHeight = "";
+  timelineRows.forEach(({ updateBridges, markerViewport }) => { markerViewport.scrollTop = markerViewport.scrollHeight; updateBridges(); });
+  window.scrollTo({ left: scrollX, top: scrollY, behavior: "instant" });
   updateSelection();
   updateProgress();
   if (typeof refreshNotePresence === "function") refreshNotePresence();
 }
 
 function updateSelection() {
+  element("promote-draft").disabled = !ready || draftMark === null;
+  element("fullscreen-promote").disabled = !ready || draftMark === null;
   if (!marks.includes(selectedMark)) selectedMark = null;
   element("delete-mark").disabled = !ready;
   element("selection").textContent = selectedMark === null ? "点击红色小旗可跳转并打开笔记。" : `已跳转到 ${formatTime(selectedMark)} 的标记。`;
@@ -262,8 +307,8 @@ function jumpMark(direction, steps = 1) {
   if (!ready) return;
   const time = audio.currentTime;
   const candidates = direction < 0
-    ? marks.slice().reverse().filter((mark) => mark < time - tolerance)
-    : marks.filter((mark) => mark > time + tolerance);
+    ? navigationMarks().slice().reverse().filter((mark) => mark < time - tolerance)
+    : navigationMarks().filter((mark) => mark > time + tolerance);
   const target = candidates[steps - 1];
   if (target === undefined) announce(direction < 0 ? "前面没有更多标记了。" : "后面没有更多标记了。");
   else { seek(target); announce(`已跳转到 ${formatTime(target)}。`); }
@@ -279,13 +324,17 @@ element("file").addEventListener("change", (event) => {
 function loadMaterial(file, key, session = null) {
   checkpoint();
   loadVersion += 1;
+  queuedSeek = null;
+  pendingResumePosition = null;
   audio.pause();
   setReady(false);
   if (typeof resetVideoView === "function") resetVideoView();
-  audio.removeAttribute("src");
-  audio.load();
-  if (objectURL) URL.revokeObjectURL(objectURL);
+  const previousURL = objectURL;
   marks = [];
+  ranges = [];
+  selectedRanges.clear();
+  rangeStart = null;
+  draftMark = null;
   notes = {};
   deletedNotes = [];
   editingMark = null;
@@ -295,11 +344,13 @@ function loadMaterial(file, key, session = null) {
   element("duration").textContent = "00:00";
   element("filename").textContent = file.name;
   storageKey = key;
+  element("replace-media").disabled = false;
   pendingSession = session;
   objectURL = URL.createObjectURL(file);
   audio.src = objectURL;
   audio.load();
-  announce("正在读取音频…");
+  if (previousURL) URL.revokeObjectURL(previousURL);
+  announce("正在读取媒体…");
 }
 
 audio.addEventListener("loadedmetadata", () => {
@@ -315,10 +366,16 @@ audio.addEventListener("loadedmetadata", () => {
   announce(marks.length ? `已恢复 ${marks.length} 个标记，点击播放开始。` : "准备好了，点击播放开始。");
 });
 audio.addEventListener("error", () => {
-  if (!audio.getAttribute("src")) return;
+  if (!audio.getAttribute("src") || !audio.error) return;
+  // Do not reload a failing decoder into the same saved seek position.
+  // Keep the material/session available for retry and expose the actual error.
+  queuedSeek = null;
   setReady(false);
   renderMarks();
-  announce("无法播放此媒体，请尝试浏览器支持的音频或视频格式，或确认文件已下载到设备。", true);
+  console.error("My Listening media error", { code: audio.error.code, message: audio.error.message, readyState: audio.readyState, position: audio.currentTime });
+  const message = `浏览器未能完成媒体读取（错误 ${audio.error.code}）。标记和笔记已保留。${audio.error.message ? ` ${audio.error.message}` : ""}`;
+  element("fullscreen-message").textContent = message;
+  announce(message, true);
 });
 audio.addEventListener("timeupdate", updateProgress);
 audio.addEventListener("timeupdate", () => {
@@ -365,6 +422,7 @@ element("add").addEventListener("click", () => {
   if (!ready) return;
   const time = audio.currentTime;
   if (marks.some((mark) => Math.abs(mark - time) < tolerance)) { announce("这个位置已经有标记了。"); return; }
+  if (draftMark !== null && Math.abs(draftMark - time) < tolerance) draftMark = null;
   marks.push(time);
   selectedMark = time;
   marks.sort((first, second) => first - second);
@@ -384,7 +442,7 @@ function openNote(time) {
   element("note-text").value = notes[time] || "";
   element("note-message").textContent = "";
   element("note-dialog").showModal();
-  element("note-text").focus();
+  element("note-text").focus({ preventScroll: true });
 }
 
 element("note-save").addEventListener("click", () => {
@@ -395,7 +453,7 @@ element("note-save").addEventListener("click", () => {
   if (saveMarks()) {
     element("note-dialog").close();
     renderMarks();
-    element("play").focus();
+    element("play").focus({ preventScroll: true });
   } else {
     element("note-message").textContent = "笔记暂存在本次页面，但无法保存到浏览器。请复制备份，或再次尝试保存。";
   }
@@ -403,5 +461,5 @@ element("note-save").addEventListener("click", () => {
 element("note-close").addEventListener("click", () => element("note-dialog").close());
 element("note-dialog").addEventListener("close", () => {
   editingMark = null;
-  element("play").focus();
+  element("play").focus({ preventScroll: true });
 });

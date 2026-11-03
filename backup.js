@@ -29,7 +29,9 @@ function normalizeBackupSession(value) {
   if (source.position !== undefined && !backupTime(source.position)) throw new Error("备份中的播放进度无效。");
   if (source.rate !== undefined && ![0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].includes(source.rate)) throw new Error("备份中的倍速无效。");
   if (source.rowLength !== undefined && ![30, 60, 120].includes(source.rowLength)) throw new Error("备份中的行时长无效。");
-  return { marks: [...new Set(source.marks)].sort((first, second) => first - second), notes: normalizedNotes, deletedNotes: cleanDeletedNotes(trash).map((note) => ({ id: note.id, time: note.time, content: note.content, deletedAt: note.deletedAt })), position: source.position || 0, rate: source.rate || 1, rowLength: source.rowLength || 60, updatedAt: backupTime(source.updatedAt) ? source.updatedAt : 0 };
+  if (source.ranges !== undefined && (!Array.isArray(source.ranges) || validRanges(source.ranges).length !== source.ranges.length)) throw new Error("备份中的时间段无效。");
+  if (source.draftMark != null && !backupTime(source.draftMark)) throw new Error("备份中的虚旗时间无效。");
+  return { ranges: validRanges(source.ranges), draftMark: source.draftMark ?? null, marks: [...new Set(source.marks)].sort((first, second) => first - second), notes: normalizedNotes, deletedNotes: cleanDeletedNotes(trash).map((note) => ({ id: note.id, time: note.time, content: note.content, deletedAt: note.deletedAt })), position: source.position || 0, rate: source.rate || 1, rowLength: source.rowLength || 60, updatedAt: backupTime(source.updatedAt) ? source.updatedAt : 0 };
 }
 
 function validateBackup(data) {
@@ -88,7 +90,8 @@ function mergeBackupSession(existing, incoming) {
     if (usedIds.has(note.id)) note.id = crypto.randomUUID();
     usedIds.add(note.id);
   }
-  return { ...current, marks: [...new Set([...current.marks, ...incoming.marks])].sort((first, second) => first - second), notes: mergedNotes, deletedNotes: [...trash.values()] };
+  const mergedRanges = [...new Map([...current.ranges, ...validRanges(incoming.ranges)].map((r) => [JSON.stringify([r.start, r.end]), r])).values()];
+  return { ...current, ranges: mergedRanges, draftMark: current.draftMark ?? incoming.draftMark ?? null, marks: [...new Set([...current.marks, ...incoming.marks])].sort((first, second) => first - second), notes: mergedNotes, deletedNotes: [...trash.values()] };
 }
 
 function showBackup(title) {

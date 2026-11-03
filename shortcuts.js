@@ -8,7 +8,11 @@ const shortcutDefinitions = [
   { id: "quickNext", label: "跳到下下个标记", key: "ArrowRight", ctrl: true, run: () => jumpMark(1, 2) },
   { id: "deleteBefore", label: "删除当前或之前的标记", key: "Backspace", run: () => deleteMark(-1) },
   { id: "deleteAfter", label: "删除后方标记", key: "Delete", run: () => deleteMark(1) },
-  { id: "add", label: "添加标记", key: "+", run: () => element("add").click() }
+  { id: "add", label: "添加标记", key: "+", run: () => element("add").click() },
+  { id: "rangeStart", label: "时间段起点（电脑端）", key: "1", run: () => setRangeBoundary(false) },
+  { id: "rangeEnd", label: "时间段终点（电脑端）", key: "2", run: () => setRangeBoundary(true) },
+  { id: "rangePlay", label: "从时间段起点播放", key: "a", run: () => jumpRange(false) },
+  { id: "rangeFinish", label: "跳至时间段终点", key: "s", run: () => jumpRange(true) }
 ];
 const shortcutStorageKey = "my-listening:shortcuts:v1";
 const shortcutDialog = element("shortcuts-dialog");
@@ -39,7 +43,17 @@ function validBinding(binding) {
 
 try {
   const saved = JSON.parse(localStorage.getItem(shortcutStorageKey) || "null");
-  if (Array.isArray(saved) && saved.length === shortcutDefinitions.length && saved.every(validBinding) && new Set(saved.map(bindingSignature)).size === saved.length) shortcutBindings = saved;
+  if (Array.isArray(saved) && saved.length <= shortcutDefinitions.length && saved.every(validBinding) && new Set(saved.map(bindingSignature)).size === saved.length) shortcutBindings = [...saved, ...defaultShortcuts().slice(saved.length)];
+  // Preserve older custom bindings and give new actions conflict-free defaults.
+  const occupied = new Set();
+  shortcutBindings.forEach((binding, index) => {
+    if (occupied.has(bindingSignature(binding))) {
+      binding = { ...binding, ctrl: true, alt: true, shift: true };
+      if (occupied.has(bindingSignature(binding))) binding = { ...binding, meta: true };
+      shortcutBindings[index] = binding;
+    }
+    occupied.add(bindingSignature(binding));
+  });
 } catch {
   shortcutStorageWarning = "无法读取快捷键设置，已使用默认值。";
 }
@@ -142,6 +156,34 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   if (!ready || element("backup-dialog").open || element("library-dialog").open || element("note-dialog").open || element("menu").open || event.target.closest('input:not([type="range"]), select, textarea, [contenteditable], summary, #notes-page, #note-detail-window')) return;
+  if (document.fullscreenElement === videoStage && document.documentElement.dataset.layout === "desktop" && event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey && [">", "<"].includes(event.key)) {
+    event.preventDefault();
+    if (!event.repeat) changeFullscreenSpeed(event.key === ">" ? 1 : -1);
+    return;
+  }
+  if (["Backspace", "Delete"].includes(event.key) && selectedRanges.size && document.documentElement.dataset.layout === "desktop") {
+    event.preventDefault();
+    if (!event.repeat) deleteSelectedRanges();
+    return;
+  }
+  if (event.key === "Escape" && selectedRanges.size) {
+    event.preventDefault(); selectedRanges.clear(); refreshRangeSelection(); return;
+  }
+  if (document.fullscreenElement === videoStage && event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
+    event.preventDefault();
+    // Retired in fullscreen: do not fall through to the saved double-jump binding.
+    return;
+  }
+  if (document.fullscreenElement === videoStage && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
+    event.preventDefault();
+    if (!event.repeat) seek((queuedSeek ?? audio.currentTime) + (event.key === "ArrowLeft" ? -5 : 5));
+    return;
+  }
+  if (document.fullscreenElement === videoStage && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && ["ArrowUp", "ArrowDown"].includes(event.key)) {
+    event.preventDefault();
+    if (!event.repeat) jumpMark(event.key === "ArrowUp" ? -1 : 1);
+    return;
+  }
   const index = shortcutBindings.findIndex((binding) => bindingSignature(binding) === bindingSignature(bindingFromEvent(event)));
   if (index === -1) return;
   event.preventDefault();

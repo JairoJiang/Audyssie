@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="theme.css">
   <script src="theme.js"></script>
   <script src="app.js" defer></script>
+  <script src="segments.js" defer></script>
   <script src="video.js" defer></script>
   <script src="library.js" defer></script>
   <script src="note-history.js" defer></script>
@@ -29,6 +30,7 @@
         <summary aria-label="更多选项" title="更多选项">⋯</summary>
         <div class="menu-panel">
           <button id="import" type="button">导入音频 / 视频</button>
+          <button id="replace-media" type="button" disabled>替换当前媒体（保留笔记）</button>
           <button id="library-open" type="button">历史材料</button>
           <button id="note-trash-open" type="button">历史笔记</button>
           <button id="theme-toggle" type="button" aria-pressed="false">夜间模式</button>
@@ -43,16 +45,17 @@
       </details>
     </header>
     <input id="file" type="file" accept="audio/*,video/*,.mp3,.m4a,.wav,.aac,.mp4,.m4v,.mov,.webm" hidden>
+    <input id="replacement-file" type="file" accept="audio/*,video/*,.mp4,.mov,.webm" hidden>
     <input id="backup-file" type="file" accept=".json,application/json" hidden>
     <p id="empty" aria-hidden="true">♫</p>
     <div id="media-workspace">
       <section id="video-stage" hidden aria-label="视频播放器">
-        <video id="audio" preload="metadata" playsinline></video>
+        <video id="audio" preload="auto" playsinline></video>
         <div class="video-toolbar"><button id="video-play" disabled aria-label="播放 / 暂停">▶</button><button id="video-fullscreen" disabled aria-label="全屏视频" title="全屏视频">⛶</button></div>
         <div id="fullscreen-controls">
           <div id="fullscreen-markers" aria-label="视频标记"></div>
           <input id="fullscreen-progress" type="range" min="0" max="0" step="0.01" value="0" aria-label="视频整体播放进度">
-          <div class="fullscreen-toolbar"><button id="fullscreen-play" aria-label="播放 / 暂停">▶</button><span id="fullscreen-time">00:00 / 00:00</span><button id="fullscreen-add" aria-label="添加标记" title="添加标记（+）">＋</button><button id="fullscreen-exit" aria-label="退出全屏">⛶</button></div>
+          <div class="fullscreen-toolbar"><button id="fullscreen-play" aria-label="播放 / 暂停">▶</button><span id="fullscreen-time">00:00 / 00:00</span><button id="fullscreen-add" aria-label="添加标记" title="添加标记（+）">＋</button><button id="fullscreen-promote" title="黄色虚旗转为红旗" aria-label="黄色虚旗转为红旗">⚑✓</button><div class="fullscreen-speed-picker"><button id="fullscreen-speed" title="选择播放速率（Shift＋> / <）" aria-label="选择播放速率" aria-expanded="false" aria-controls="fullscreen-speed-options">1×</button><div id="fullscreen-speed-options" hidden role="group" aria-label="播放速率选项"></div></div><button id="fullscreen-exit" aria-label="退出全屏">⛶</button></div>
           <p id="fullscreen-message" role="status"></p>
         </div>
       </section>
@@ -67,6 +70,7 @@
         <p id="library-status" class="sr-only" role="status"></p>
         <div class="playback-info"><div class="times"><span id="current">00:00</span><span aria-hidden="true"> / </span><span id="duration">00:00</span></div><select id="speed" aria-label="播放速度"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></div>
         <button id="notes-open" title="历史笔记" aria-label="打开历史笔记"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM8 7h8M8 11h8M8 15h5"/></svg></button>
+        <button id="promote-draft" class="promote-draft" title="将黄色虚旗转为红旗" aria-label="将黄色虚旗转为红旗"><svg viewBox="0 0 28 24" aria-hidden="true"><path d="M4 21V3h12l-3 4 3 4H4"/><path d="m17 18 3 3 5-7"/></svg></button>
         <div class="transport">
           <button id="delete-mark" disabled aria-label="删除当前位置或之前的标记" aria-keyshortcuts="Backspace" title="删除当前位置或之前的标记（Backspace）；删除后方标记（Delete）"><svg class="action-icon" viewBox="0 0 40 32" aria-hidden="true"><path class="solid" d="M2 8h22L13 27z"/><path class="delete-cross" d="m29 4 8 8m0-8-8 8"/><path d="M37 24H27m5-5-5 5 5 5"/></svg></button>
           <button id="quick-previous" disabled aria-label="上上个标记" aria-keyshortcuts="Control+ArrowLeft" title="上上个标记（Ctrl+←）"><svg class="action-icon" viewBox="0 0 40 32" aria-hidden="true"><path class="solid" d="M1 7h12L7 26zM14 7h12L20 26z"/><path d="M39 16H28m5-5-5 5 5 5"/></svg></button>
@@ -107,6 +111,7 @@
     <dialog id="shortcuts-dialog" aria-labelledby="shortcuts-title">
       <div class="dialog-heading"><h2 id="shortcuts-title">快捷键</h2><button id="shortcuts-close" aria-label="关闭">×</button></div>
       <p class="shortcut-help">点击右侧按键框，再按下想使用的按键或组合键。Esc 取消，Tab 切换。设置自动保存在此浏览器。</p>
+      <p class="shortcut-help">视频全屏：← / → 后退 / 前进 5 秒（优先于自定义绑定）；Shift＋> 提速，Shift＋< 降速；↑ 上一个标记，↓ 下一个标记；全屏 Ctrl＋左右键已取消。时间段：1 起点、2 终点，A 从起点播放、S 跳终点；单击时间段选中，双击写笔记；在时间轴空白处拖动框选多个时间段，Backspace / Delete 删除所选，Esc 取消选择。</p>
       <div id="shortcut-fields"></div>
       <p id="shortcut-message" role="status">Mac：delete 通常对应 Backspace；Fn＋Delete 删除后方标记。部分系统快捷键无法被网页接收。</p>
       <button id="shortcuts-reset">恢复默认</button>

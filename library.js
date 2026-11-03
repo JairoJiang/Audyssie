@@ -130,3 +130,37 @@ async function restoreLastMaterial() {
   }
 }
 restoreLastMaterial();
+
+
+let replacementKey = null;
+element("replace-media").addEventListener("click", () => {
+  if (!storageKey) return;
+  replacementKey = storageKey;
+  element("menu").open = false;
+  element("replacement-file").click();
+});
+element("replacement-file").addEventListener("change", async (event) => {
+  const file = event.target.files[0];
+  event.target.value = "";
+  const key = replacementKey;
+  replacementKey = null;
+  if (!file || !key || key !== storageKey) return;
+  const request = ++materialRequest;
+  checkpoint();
+  try {
+    // Read both stores: a failed decoder may already have disabled the player.
+    const sessions = await allNoteSessions();
+    if (request !== materialRequest || key !== storageKey) return;
+    const saved = sessions.get(key) || pendingSession;
+    if (!saved && (marks.length || Object.keys(notes).length || ranges.length)) throw new Error("无法读取原笔记，请先导出备份。");
+    const session = { ...(saved || { marks: [], notes: {} }), position: 0, updatedAt: Date.now() + 1 };
+    loadMaterial(file, key, session);
+    await rememberMaterial(file, key);
+    if (request === materialRequest) {
+      element("library-status").className = "sr-only";
+      element("library-status").textContent = "已替换媒体，保留原标记和笔记，从头播放。";
+    }
+  } catch (error) {
+    if (request === materialRequest) libraryWarning(error.message || "替换媒体保存失败，请保留原文件和备份。");
+  }
+});
