@@ -176,7 +176,7 @@ document.addEventListener("keydown", (event) => {
   }
   if (document.fullscreenElement === videoStage && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
     event.preventDefault();
-    if (!event.repeat) seek((queuedSeek ?? audio.currentTime) + (event.key === "ArrowLeft" ? -5 : 5));
+    if (!event.repeat) { seek(audio.currentTime + (event.key === "ArrowLeft" ? -5 : 5)); audio.play().catch(() => announce("请点击播放继续。", true)); }
     return;
   }
   if (document.fullscreenElement === videoStage && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && ["ArrowUp", "ArrowDown"].includes(event.key)) {

@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>视频解码检查</title>
+<style>body{max-width:900px;margin:24px auto;padding:16px;font:16px system-ui}video{width:100%;max-height:65vh;background:#111}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eee;padding:12px}button,input{margin:12px 0;padding:10px}</style>
+<h1>视频解码检查</h1><p>选择同一视频，使用下方原生进度条前进、后退。本页不恢复历史进度，不读取或修改笔记。</p>
+<input id="file" type="file" accept="video/*"><video id="video" controls preload="auto" playsinline></video>
+<p>如果这里也报错，问题可脱离应用复现；如果这里正常，请将结果告诉我。</p><button id="copy">复制检查记录</button><pre id="log"></pre>
+<script>
+const video=document.getElementById('video'), log=document.getElementById('log');let url='';
+function record(name){log.textContent += JSON.stringify({event:name,time:video.currentTime,readyState:video.readyState,error:video.error?{code:video.error.code,message:video.error.message}:null})+'\n';}
+log.textContent=navigator.userAgent+'\n';
+for(const name of ['loadedmetadata','loadeddata','seeking','seeked','playing','error'])video.addEventListener(name,()=>record(name));
+document.getElementById('file').addEventListener('change',event=>{const file=event.target.files[0];if(!file)return;const old=url;url=URL.createObjectURL(file);log.textContent=navigator.userAgent+'\n'+JSON.stringify({name:file.name,size:file.size,type:file.type})+'\n';video.src=url;video.load();if(old)URL.revokeObjectURL(old);});
+document.getElementById('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(log.textContent);document.getElementById('copy').textContent='已复制';}catch{document.getElementById('copy').textContent='请手动选择下方记录复制';}});
+</script></html>

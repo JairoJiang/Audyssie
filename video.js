@@ -93,6 +93,7 @@ window.addEventListener("resize", () => { if (document.fullscreenElement === vid
 const playbackSpeeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 function changeFullscreenSpeed(direction, cycle = false) {
   if (!ready) return;
+  if (element("fine-speed").getAttribute("aria-pressed") === "true") { audio.playbackRate = Math.max(.5, Math.min(2, Math.round((audio.playbackRate + direction * .1) * 100) / 100)); syncFullscreenSpeed(); checkpoint(); return; }
   const index = playbackSpeeds.indexOf(audio.playbackRate);
   const current = index < 0 ? 2 : index;
   const next = cycle ? (current + 1) % playbackSpeeds.length : Math.max(0, Math.min(playbackSpeeds.length - 1, current + direction));
@@ -105,6 +106,7 @@ function syncFullscreenSpeed() {
   const rate = audio.playbackRate || 1;
   element("fullscreen-speed").textContent = `${rate}×`;
   element("fullscreen-speed").setAttribute("aria-label", `当前 ${rate} 倍速，点击选择`);
+  if (![...element("speed").options].some(option => Number(option.value) === rate)) element("speed").add(new Option(`${rate}×`, String(rate)));
   element("speed").value = String(rate);
   element("fullscreen-speed-options").querySelectorAll("button").forEach((button) => button.setAttribute("aria-pressed", String(Number(button.dataset.rate) === rate)));
 }

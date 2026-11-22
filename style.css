@@ -143,3 +143,10 @@ html[data-layout="mobile"] .range-bands { display: none; }
 #fullscreen-speed-options button { display: block; width: 100%; font-size: 16px; min-height: 36px; }
 #fullscreen-speed-options button:hover { background: #394258; }
 #fullscreen-speed-options button[aria-pressed="true"] { background: #465780; color: white; }
+
+#video-stage:fullscreen button:focus, #video-stage:fullscreen input:focus { outline: none; box-shadow: none; }
+#fine-speed { font-size: 14px; }
+#fine-speed[aria-pressed="true"] { background: #465780; }
+#seek-preview { position: absolute; z-index: 8; width: 250px; padding: 5px; border-radius: 8px; background: #222735; color: white; text-align: center; pointer-events: none; }
+#seek-preview canvas { width: 240px; height: 135px; object-fit: contain; }
+html[data-layout="desktop"] #sleep-controls { display: none; }

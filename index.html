@@ -20,7 +20,7 @@
   <script src="library.js" defer></script>
   <script src="note-history.js" defer></script>
   <script src="shortcuts.js" defer></script>
-  <script src="backup.js" defer></script>
+  <script src="backup.js" defer></script><script src="playback-extras.js" defer></script>
 </head>
 <body>
   <main>
@@ -33,7 +33,7 @@
           <button id="replace-media" type="button" disabled>替换当前媒体（保留笔记）</button>
           <button id="library-open" type="button">历史材料</button>
           <button id="note-trash-open" type="button">历史笔记</button>
-          <button id="theme-toggle" type="button" aria-pressed="false">夜间模式</button>
+          <div id="sleep-controls"><span id="sleep-label">定时关闭：未开启</span><button id="sleep-minus">−5 分钟</button><button id="sleep-plus">＋5 分钟</button><button id="sleep-cancel">取消定时</button></div><button id="theme-toggle" type="button" aria-pressed="false">夜间模式</button>
           <button id="backup-export" type="button">导出备份</button>
           <button id="backup-restore" type="button">恢复备份</button>
           <label for="layout-choice">界面</label>
@@ -55,7 +55,7 @@
         <div id="fullscreen-controls">
           <div id="fullscreen-markers" aria-label="视频标记"></div>
           <input id="fullscreen-progress" type="range" min="0" max="0" step="0.01" value="0" aria-label="视频整体播放进度">
-          <div class="fullscreen-toolbar"><button id="fullscreen-play" aria-label="播放 / 暂停">▶</button><span id="fullscreen-time">00:00 / 00:00</span><button id="fullscreen-add" aria-label="添加标记" title="添加标记（+）">＋</button><button id="fullscreen-promote" title="黄色虚旗转为红旗" aria-label="黄色虚旗转为红旗">⚑✓</button><div class="fullscreen-speed-picker"><button id="fullscreen-speed" title="选择播放速率（Shift＋> / <）" aria-label="选择播放速率" aria-expanded="false" aria-controls="fullscreen-speed-options">1×</button><div id="fullscreen-speed-options" hidden role="group" aria-label="播放速率选项"></div></div><button id="fullscreen-exit" aria-label="退出全屏">⛶</button></div>
+          <div class="fullscreen-toolbar"><button id="fullscreen-play" aria-label="播放 / 暂停">▶</button><span id="fullscreen-time">00:00 / 00:00</span><button id="fullscreen-add" aria-label="添加标记" title="添加标记（+）">＋</button><button id="fullscreen-promote" title="黄色虚旗转为红旗" aria-label="黄色虚旗转为红旗">⚑✓</button><div class="fullscreen-speed-picker"><button id="fullscreen-speed" title="选择播放速率（Shift＋> / <）" aria-label="选择播放速率" aria-expanded="false" aria-controls="fullscreen-speed-options">1×</button><div id="fullscreen-speed-options" hidden role="group" aria-label="播放速率选项"></div></div><button id="fine-speed" aria-pressed="false" title="微调：Shift＋> / < 每次 0.1×">±0.1</button><button id="fullscreen-exit" aria-label="退出全屏">⛶</button></div>
           <p id="fullscreen-message" role="status"></p>
         </div>
       </section>

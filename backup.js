@@ -27,7 +27,7 @@ function normalizeBackupSession(value) {
   const trash = source.deletedNotes || [];
   if (!Array.isArray(trash) || !trash.every((note) => note && typeof note.id === "string" && note.id.length > 0 && note.id.length <= 512 && typeof note.content === "string" && backupTime(note.time) && backupTime(note.deletedAt) && note.deletedAt <= Date.now() + 60000)) throw new Error("备份中的回收笔记无效。");
   if (source.position !== undefined && !backupTime(source.position)) throw new Error("备份中的播放进度无效。");
-  if (source.rate !== undefined && ![0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].includes(source.rate)) throw new Error("备份中的倍速无效。");
+  if (source.rate !== undefined && !(Number.isFinite(source.rate) && source.rate >= .5 && source.rate <= 2)) throw new Error("备份中的倍速无效。");
   if (source.rowLength !== undefined && ![30, 60, 120].includes(source.rowLength)) throw new Error("备份中的行时长无效。");
   if (source.ranges !== undefined && (!Array.isArray(source.ranges) || validRanges(source.ranges).length !== source.ranges.length)) throw new Error("备份中的时间段无效。");
   if (source.draftMark != null && !backupTime(source.draftMark)) throw new Error("备份中的虚旗时间无效。");

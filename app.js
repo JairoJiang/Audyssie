@@ -102,7 +102,8 @@ function restoreMarks() {
     const position = Number.isFinite(saved.position) ? saved.position : 0;
     pendingResumePosition = Math.max(0, Math.min(position, audio.duration));
     resumeSavedPosition();
-    if ([0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].includes(saved.rate)) {
+    if (Number.isFinite(saved.rate) && saved.rate >= .5 && saved.rate <= 2) {
+      if (![...element("speed").options].some(option => Number(option.value) === saved.rate)) element("speed").add(new Option(`${saved.rate}×`, String(saved.rate)));
       element("speed").value = String(saved.rate);
       audio.playbackRate = saved.rate;
     }
@@ -149,18 +150,16 @@ function resumeSavedPosition() {
 function seek(time) {
   if (!ready || !Number.isFinite(time) || !Number.isFinite(audio.duration)) return;
   const target = Math.min(audio.duration, Math.max(0, time));
-  if (audio.readyState < 2) { pendingResumePosition = target; return; }
-  if (audio.seeking) { queuedSeek = target; return; }
+  // A user seek supersedes any saved-position restore. Let the media element
+  // cancel its previous seek, as the native controls do, instead of replaying
+  // stale targets from canplay and seeked callbacks.
+  pendingResumePosition = null;
   queuedSeek = null;
   if (Math.abs(target - audio.currentTime) <= .01) return;
   try { audio.currentTime = target; updateProgress(); }
   catch { announce("暂时无法跳转，请等待媒体读取完成后重试。", true); }
 }
-audio.addEventListener("seeked", () => {
-  const target = queuedSeek;
-  queuedSeek = null;
-  if (target !== null) seek(target);
-});
+
 for (const name of ["loadeddata", "canplay"]) audio.addEventListener(name, resumeSavedPosition);
 
 function renderMarks() {
