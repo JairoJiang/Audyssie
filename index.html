@@ -9,14 +9,14 @@
   <title>My Listening</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-v2.png">
   <link rel="stylesheet" href="style.css">
   <script src="layout.js"></script>
   <link rel="stylesheet" href="theme.css">
   <script src="theme.js"></script>
   <script src="app.js" defer></script>
   <script src="segments.js" defer></script>
-  <script src="video.js" defer></script>
+  <link rel="stylesheet" href="study-markdown.css"><script src="study-markdown.js" defer></script><script src="markdown-sync.js" defer></script><script src="transcript.js" defer></script><script src="video.js" defer></script>
   <script src="library.js" defer></script>
   <script src="note-history.js" defer></script>
   <script src="shortcuts.js" defer></script>
@@ -26,12 +26,13 @@
   <main>
     <header class="topbar">
       <h1 id="filename">My Listening</h1>
+      <nav class="study-tabs"><button id="view-timeline" aria-pressed="true">时间轴</button><button id="view-text" aria-pressed="false">文字</button><button id="import-text">导入字幕</button></nav>
       <details id="menu">
         <summary aria-label="更多选项" title="更多选项">⋯</summary>
         <div class="menu-panel">
           <button id="import" type="button">导入音频 / 视频</button>
           <button id="replace-media" type="button" disabled>替换当前媒体（保留笔记）</button>
-          <button id="library-open" type="button">历史材料</button>
+          <a class="youtube-entry" href="youtube-study.html">YouTube 学习</a><button id="library-open" type="button">历史材料</button>
           <button id="note-trash-open" type="button">历史笔记</button>
           <div id="sleep-controls"><span id="sleep-label">定时关闭：未开启</span><button id="sleep-minus">−5 分钟</button><button id="sleep-plus">＋5 分钟</button><button id="sleep-cancel">取消定时</button></div><button id="theme-toggle" type="button" aria-pressed="false">夜间模式</button>
           <button id="backup-export" type="button">导出备份</button>
@@ -43,6 +44,7 @@
           <select id="row-length"><option value="30">30 秒</option><option value="60" selected>1 分钟</option><option value="120">2 分钟</option></select>
         </div>
       </details>
+
     </header>
     <input id="file" type="file" accept="audio/*,video/*,.mp3,.m4a,.wav,.aac,.mp4,.m4v,.mov,.webm" hidden>
     <input id="replacement-file" type="file" accept="audio/*,video/*,.mp4,.mov,.webm" hidden>
@@ -51,7 +53,7 @@
     <div id="media-workspace">
       <section id="video-stage" hidden aria-label="视频播放器">
         <video id="audio" preload="auto" playsinline></video>
-        <div class="video-toolbar"><button id="video-play" disabled aria-label="播放 / 暂停">▶</button><button id="video-fullscreen" disabled aria-label="全屏视频" title="全屏视频">⛶</button></div>
+        <div class="video-toolbar"><button id="video-play" disabled aria-label="播放 / 暂停">▶</button><button id="video-fullscreen" disabled aria-label="全屏视频" title="全屏视频"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg></button></div>
         <div id="fullscreen-controls">
           <div id="fullscreen-markers" aria-label="视频标记"></div>
           <input id="fullscreen-progress" type="range" min="0" max="0" step="0.01" value="0" aria-label="视频整体播放进度">
@@ -59,16 +61,17 @@
           <p id="fullscreen-message" role="status"></p>
         </div>
       </section>
-      <div id="timeline" aria-label="分行时间轴"></div>
+      <section id="study-panel"><input id="subtitle-file" type="file" accept=".srt,.vtt,.txt,.md,.markdown" hidden><p id="subtitle-status" role="status"></p><div id="timeline" aria-label="分行时间轴"></div><div id="transcript" hidden></div></section>
     </div>
     <p id="selection" class="sr-only" role="status"></p>
     <span id="count" class="sr-only"></span>
     <div class="player-dock" aria-label="播放控制">
+      <div class="desktop-overview"><input id="overall-progress" type="range" min="0" max="0" step="0.01" value="0" aria-label="总进度"></div>
       <div class="dock-inner">
         <p id="status" class="sr-only" role="status"></p>
         <p id="storage" class="sr-only" role="status"></p>
         <p id="library-status" class="sr-only" role="status"></p>
-        <div class="playback-info"><div class="times"><span id="current">00:00</span><span aria-hidden="true"> / </span><span id="duration">00:00</span></div><select id="speed" aria-label="播放速度"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></div>
+        <div class="playback-info"><div class="times"><span id="current">00:00</span><span aria-hidden="true"> / </span><span id="duration">00:00</span></div><div class="dock-options"><button id="locate-progress" title="定位当前进度" aria-label="定位当前进度">⌖</button><select id="speed" aria-label="播放速度"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></div></div>
         <button id="notes-open" title="历史笔记" aria-label="打开历史笔记"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM8 7h8M8 11h8M8 15h5"/></svg></button>
         <button id="promote-draft" class="promote-draft" title="将黄色虚旗转为红旗" aria-label="将黄色虚旗转为红旗"><svg viewBox="0 0 28 24" aria-hidden="true"><path d="M4 21V3h12l-3 4 3 4H4"/><path d="m17 18 3 3 5-7"/></svg></button>
         <div class="transport">

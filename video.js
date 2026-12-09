@@ -21,7 +21,7 @@ audio.addEventListener("loadedmetadata", () => {
 function updateVideoProgress() {
   const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
   element("fullscreen-progress").max = String(duration);
-  element("fullscreen-progress").value = String(audio.currentTime || 0);
+  if (!element("fullscreen-progress").dataset.scrubbing) element("fullscreen-progress").value = String(audio.currentTime || 0);
   element("fullscreen-time").textContent = `${formatTime(audio.currentTime)} / ${formatTime(duration)}`;
 }
 
@@ -53,7 +53,7 @@ function renderVideoMarks() {
 
 for (const id of ["video-play", "fullscreen-play"]) element(id).addEventListener("click", () => element("play").click());
 element("fullscreen-add").addEventListener("click", () => element("add").click());
-element("fullscreen-progress").addEventListener("input", (event) => seek(Number(event.target.value)));
+
 element("video-fullscreen").addEventListener("click", async () => {
   try {
     if (!videoStage.requestFullscreen) throw new Error("unsupported");
@@ -85,9 +85,24 @@ for (const name of ["play", "pause", "ended", "emptied"]) audio.addEventListener
 audio.addEventListener("loadstart", () => { element("fullscreen-message").textContent = ""; });
 window.addEventListener("resize", () => { if (document.fullscreenElement === videoStage) renderVideoMarks(); });
 
- element("fullscreen-progress").addEventListener("change", (event) => placeDraft(Number(event.target.value)));
+
  element("fullscreen-progress").addEventListener("dblclick", () => { const range = rangeAt(audio.currentTime); if (range) openRangeNote(range); });
- audio.addEventListener("click", () => { if (document.fullscreenElement === videoStage) element("play").click(); });
+let videoClickTimer;
+audio.addEventListener("click", (event) => {
+  if (!ready) return;
+  clearTimeout(videoClickTimer);
+  if (event.detail > 1) return;
+  videoClickTimer = setTimeout(() => { if (ready) element("play").click(); }, 350);
+});
+audio.addEventListener("dblclick", (event) => {
+  event.preventDefault();
+  clearTimeout(videoClickTimer);
+  if (!ready || document.documentElement.dataset.layout !== "desktop") return;
+  if (document.fullscreenElement === videoStage) document.exitFullscreen().catch(() => announce("未能退出全屏，请点击退出按钮。", true));
+  else element("video-fullscreen").click();
+});
+audio.addEventListener("loadstart", () => clearTimeout(videoClickTimer));
+document.addEventListener("fullscreenchange", () => clearTimeout(videoClickTimer));
 
 
 const playbackSpeeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];

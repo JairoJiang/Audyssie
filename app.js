@@ -80,6 +80,7 @@ function saveMarks() {
 
 function restoreMarks() {
   marks = [];
+  transcriptCues = [];
   ranges = [];
   selectedRanges.clear();
   rangeStart = null;
@@ -98,6 +99,7 @@ function restoreMarks() {
     });
     ranges = validRanges(saved?.ranges).filter((range) => range.end <= audio.duration);
     draftMark = Number.isFinite(saved?.draftMark) && saved.draftMark >= 0 && saved.draftMark <= audio.duration ? saved.draftMark : null;
+    transcriptCues = validateCues(saved?.transcriptCues);
     deletedNotes = cleanDeletedNotes(saved?.deletedNotes);
     const position = Number.isFinite(saved.position) ? saved.position : 0;
     pendingResumePosition = Math.max(0, Math.min(position, audio.duration));
@@ -115,10 +117,11 @@ function restoreMarks() {
   }
   renderMarks();
   pendingSession = null;
+  renderTranscript();
 }
 
 function currentSession() {
-  return { ranges: ranges.map((range) => ({ ...range })), draftMark, marks: [...marks], notes: { ...notes }, deletedNotes: deletedNotes.map((note) => ({ ...note })), position: pendingResumePosition ?? (audio.currentTime || 0), rate: Number(element("speed").value), rowLength: Number(element("row-length").value), updatedAt: Date.now() };
+  return { transcriptCues: transcriptCues.map(cue => ({...cue})), ranges: ranges.map((range) => ({ ...range })), draftMark, marks: [...marks], notes: { ...notes }, deletedNotes: deletedNotes.map((note) => ({ ...note })), position: pendingResumePosition ?? (audio.currentTime || 0), rate: Number(element("speed").value), rowLength: Number(element("row-length").value), updatedAt: Date.now() };
 }
 
 function cleanDeletedNotes(entries) {
@@ -330,6 +333,7 @@ function loadMaterial(file, key, session = null) {
   if (typeof resetVideoView === "function") resetVideoView();
   const previousURL = objectURL;
   marks = [];
+  transcriptCues = [];
   ranges = [];
   selectedRanges.clear();
   rangeStart = null;
@@ -342,6 +346,8 @@ function loadMaterial(file, key, session = null) {
   element("current").textContent = "00:00";
   element("duration").textContent = "00:00";
   element("filename").textContent = file.name;
+  renderTranscript();
+  element("subtitle-status").textContent = "";
   storageKey = key;
   element("replace-media").disabled = false;
   pendingSession = session;

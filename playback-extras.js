@@ -23,7 +23,7 @@ decoder.addEventListener("error", () => { picture.hidden = true; });
 function hidePreview() { hoverTime = null; clearTimeout(previewTimer); preview.hidden = true; }
 element("fullscreen-progress").addEventListener("pointermove", event => {
  if (!ready || document.fullscreenElement !== videoStage || event.pointerType !== "mouse") return;
- const rect = event.currentTarget.getBoundingClientRect(); hoverTime = Math.max(0, Math.min(audio.duration - .01, (event.clientX - rect.left) / rect.width * audio.duration));
+ const rect = event.currentTarget.getBoundingClientRect(); hoverTime = Math.max(0, Math.min(audio.duration - .01, progressAtPointer(event.currentTarget, event.clientX)));
  caption.textContent = formatTime(hoverTime); picture.hidden = true; preview.hidden = false;
  preview.style.left = `${Math.max(0, Math.min(videoStage.clientWidth - 250, event.clientX - 125))}px`;
  preview.style.bottom = `${videoStage.getBoundingClientRect().bottom - rect.top + 8}px`;
@@ -34,3 +34,52 @@ element("fullscreen-progress").addEventListener("pointerleave", hidePreview);
 function releasePreview() { hidePreview(); decoder.removeAttribute("src"); decoder.load(); }
 audio.addEventListener("loadstart", releasePreview);
 document.addEventListener("fullscreenchange", releasePreview);
+
+function progressAtPointer(control, x) {
+ const rect = control.getBoundingClientRect();
+ return Math.max(0, Math.min(audio.duration, (x - rect.left) / rect.width * audio.duration));
+}
+for (const id of ["overall-progress", "fullscreen-progress"]) {
+ const control = element(id);
+ let dragging = false;
+ control.addEventListener("pointerdown", event => {
+   if (!ready || event.button !== 0) return;
+   event.preventDefault(); dragging = true; control.dataset.scrubbing = "true";
+   control.setPointerCapture(event.pointerId);
+   control.value = String(progressAtPointer(control, event.clientX));
+   paintOverallProgress();
+ });
+ control.addEventListener("pointermove", event => { if (dragging) { control.value = String(progressAtPointer(control, event.clientX)); paintOverallProgress(); } });
+ control.addEventListener("pointerup", event => {
+   if (!dragging) return;
+   const target = progressAtPointer(control, event.clientX);
+   dragging = false; delete control.dataset.scrubbing;
+   if (control.hasPointerCapture(event.pointerId)) control.releasePointerCapture(event.pointerId);
+   releasePreview(); seek(target); placeDraft(target); checkpoint();
+ });
+ control.addEventListener("pointercancel", () => { dragging = false; delete control.dataset.scrubbing; updateProgress(); updateOverallProgress(); });
+ control.addEventListener("change", () => { if (!dragging) { releasePreview(); seek(Number(control.value)); placeDraft(Number(control.value)); } });
+}
+function paintOverallProgress() {
+ const control = element("overall-progress");
+ const duration = Number(control.max);
+ const percent = duration > 0 ? Math.max(0, Math.min(100, Number(control.value) / duration * 100)) : 0;
+ control.style.setProperty("--overall-played", `${percent}%`);
+}
+function updateOverallProgress() {
+ const control = element("overall-progress");
+ control.disabled = !ready;
+ control.max = String(Number.isFinite(audio.duration) ? audio.duration : 0);
+ if (!control.dataset.scrubbing) control.value = String(audio.currentTime || 0);
+ paintOverallProgress();
+}
+for (const event of ["timeupdate", "loadedmetadata", "seeked", "emptied"]) audio.addEventListener(event, updateOverallProgress);
+element("locate-progress").addEventListener("click", () => {
+ if (!ready) return;
+ const entry = timelineRows.find(({start,end}) => audio.currentTime >= start && audio.currentTime < end) || timelineRows[timelineRows.length - 1];
+ entry?.row.scrollIntoView({behavior:"smooth", block:"center"});
+});
+audio.addEventListener("seeking", releasePreview);
+updateOverallProgress();
+
+element("overall-progress").addEventListener("input", paintOverallProgress);
