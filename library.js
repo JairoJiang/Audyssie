@@ -52,7 +52,7 @@ function persistSession(key, session) {
 async function rememberMaterial(file, key) {
   await libraryTransaction(["files", "history", "preferences"], "readwrite", (transaction) => {
     transaction.objectStore("files").put(file, key);
-    transaction.objectStore("history").put({ key, name: file.name, size: file.size, lastModified: file.lastModified, openedAt: Date.now() }, key);
+    transaction.objectStore("history").put({ key, name: file.name, audioChecked: location.origin === "http://127.0.0.1:8765", size: file.size, lastModified: file.lastModified, openedAt: Date.now() }, key);
     transaction.objectStore("preferences").put(key, "lastMaterial");
   });
 }
@@ -82,10 +82,12 @@ async function selectMaterial(key, request = ++materialRequest) {
   const [file, session, info] = await Promise.all([readLibrary("files", key), readLibrary("sessions", key), readLibrary("history", key)]);
   if (request !== materialRequest) return;
   if (!file || !info) throw new Error("本地音频已不可用，请重新导入。");
-  const restoredFile = new File([file], info.name, { type: file.type, lastModified: info.lastModified });
+  let restoredFile = new File([file], info.name, { type: file.type, lastModified: info.lastModified });
   loadMaterial(restoredFile, key, session);
+  element("library-status").textContent = "";
+  element("library-status").className = "sr-only";
   await libraryTransaction(["history", "preferences"], "readwrite", (transaction) => {
-    transaction.objectStore("history").put({ ...info, openedAt: Date.now() }, key);
+    transaction.objectStore("history").put({ ...info, audioChecked: location.origin === "http://127.0.0.1:8765" || info.audioChecked, openedAt: Date.now() }, key);
     transaction.objectStore("preferences").put(key, "lastMaterial");
   });
 }
@@ -108,7 +110,7 @@ element("library-open").addEventListener("click", async () => {
       button.addEventListener("click", async () => {
         button.disabled = true;
         try { await selectMaterial(info.key); element("library-dialog").close(); }
-        catch { element("library-message").textContent = "无法打开这份材料，请重新导入原文件。"; }
+        catch (error) { element("library-message").textContent = error.message; }
         finally { button.disabled = false; }
       });
       element("library-list").append(button);
@@ -125,8 +127,8 @@ async function restoreLastMaterial() {
   try {
     const key = await readLibrary("preferences", "lastMaterial");
     if (key && request === materialRequest) await selectMaterial(key, request);
-  } catch {
-    libraryWarning("无法恢复上次材料。请从历史材料选择，或重新导入音频。浏览器可能已清理本地数据。");
+  } catch (error) {
+    libraryWarning(error.message || "无法恢复上次材料，请从历史材料选择。");
   }
 }
 restoreLastMaterial();
@@ -140,7 +142,7 @@ element("replace-media").addEventListener("click", () => {
   element("replacement-file").click();
 });
 element("replacement-file").addEventListener("change", async (event) => {
-  const file = event.target.files[0];
+  let file = event.target.files[0];
   event.target.value = "";
   const key = replacementKey;
   replacementKey = null;
@@ -154,6 +156,7 @@ element("replacement-file").addEventListener("change", async (event) => {
     const saved = sessions.get(key) || pendingSession;
     if (!saved && (marks.length || Object.keys(notes).length || ranges.length)) throw new Error("无法读取原笔记，请先导出备份。");
     const session = { ...(saved || { marks: [], notes: {} }), position: 0, updatedAt: Date.now() + 1 };
+    if (request !== materialRequest) return;
     loadMaterial(file, key, session);
     await rememberMaterial(file, key);
     if (request === materialRequest) {
@@ -164,3 +167,4 @@ element("replacement-file").addEventListener("change", async (event) => {
     if (request === materialRequest) libraryWarning(error.message || "替换媒体保存失败，请保留原文件和备份。");
   }
 });
+

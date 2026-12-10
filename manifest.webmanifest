@@ -1,6 +1,6 @@
 {
-  "name": "My Listening",
-  "short_name": "My Listening",
+  "name": "Audyssie",
+  "short_name": "Audyssie",
   "lang": "zh-CN",
   "start_url": "./",
   "scope": "./",

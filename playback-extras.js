@@ -21,16 +21,24 @@ function drawPreview() { if (hoverTime === null) return; if (Math.abs(decoder.cu
 decoder.addEventListener("loadeddata", requestPreview); decoder.addEventListener("seeked", drawPreview);
 decoder.addEventListener("error", () => { picture.hidden = true; });
 function hidePreview() { hoverTime = null; clearTimeout(previewTimer); preview.hidden = true; }
-element("fullscreen-progress").addEventListener("pointermove", event => {
- if (!ready || document.fullscreenElement !== videoStage || event.pointerType !== "mouse") return;
- const rect = event.currentTarget.getBoundingClientRect(); hoverTime = Math.max(0, Math.min(audio.duration - .01, progressAtPointer(event.currentTarget, event.clientX)));
- caption.textContent = formatTime(hoverTime); picture.hidden = true; preview.hidden = false;
- preview.style.left = `${Math.max(0, Math.min(videoStage.clientWidth - 250, event.clientX - 125))}px`;
- preview.style.bottom = `${videoStage.getBoundingClientRect().bottom - rect.top + 8}px`;
- if (decoder.getAttribute("src") !== audio.src) { decoder.src = audio.src; decoder.load(); }
- clearTimeout(previewTimer); previewTimer = setTimeout(requestPreview, 100);
-});
-element("fullscreen-progress").addEventListener("pointerleave", hidePreview);
+for (const id of ['fullscreen-progress','overall-progress']) {
+ element(id).addEventListener('pointermove', event => {
+  const fullscreen=document.fullscreenElement===videoStage;
+  if(!ready || event.pointerType!=='mouse' || (id==='fullscreen-progress' && !fullscreen))return;
+  const host=fullscreen?videoStage:document.body;
+  if(preview.parentNode!==host)host.append(preview);
+  const rect=event.currentTarget.getBoundingClientRect();
+  hoverTime=Math.max(0,Math.min(audio.duration-.01,progressAtPointer(event.currentTarget,event.clientX)));
+  caption.textContent=formatTime(hoverTime);picture.hidden=true;preview.hidden=false;
+  const bounds=fullscreen?videoStage.getBoundingClientRect():{left:0,bottom:window.innerHeight,width:window.innerWidth};
+  preview.style.position=fullscreen?'absolute':'fixed';
+  preview.style.left=`${Math.max(4,Math.min(bounds.width-254,event.clientX-bounds.left-125))}px`;
+  preview.style.bottom=`${bounds.bottom-rect.top+8}px`;
+  if(audio.videoWidth && decoder.getAttribute('src')!==audio.src){decoder.src=audio.src;decoder.load();}
+  clearTimeout(previewTimer);if(audio.videoWidth)previewTimer=setTimeout(requestPreview,100);
+ });
+ element(id).addEventListener('pointerleave',hidePreview);
+}
 function releasePreview() { hidePreview(); decoder.removeAttribute("src"); decoder.load(); }
 audio.addEventListener("loadstart", releasePreview);
 document.addEventListener("fullscreenchange", releasePreview);
@@ -76,6 +84,7 @@ function updateOverallProgress() {
 for (const event of ["timeupdate", "loadedmetadata", "seeked", "emptied"]) audio.addEventListener(event, updateOverallProgress);
 element("locate-progress").addEventListener("click", () => {
  if (!ready) return;
+ if (typeof setStudyView === "function") setStudyView(false);
  const entry = timelineRows.find(({start,end}) => audio.currentTime >= start && audio.currentTime < end) || timelineRows[timelineRows.length - 1];
  entry?.row.scrollIntoView({behavior:"smooth", block:"center"});
 });

@@ -19,9 +19,9 @@ let loadVersion = 0;
 let pendingSession = null;
 let lastCheckpoint = 0;
 const tolerance = 0.15;
-const markerLaneHeight = 24;
+const markerLaneHeight = 16;
 const floatingMarkers = document.documentElement.dataset.layout === "mobile";
-const visibleMarkerLanes = floatingMarkers ? 1 : 2;
+const visibleMarkerLanes = 1;
 
 function formatTime(seconds) {
   const total = Math.floor(Number.isFinite(seconds) ? seconds : 0);
@@ -109,7 +109,7 @@ function restoreMarks() {
       element("speed").value = String(saved.rate);
       audio.playbackRate = saved.rate;
     }
-    if ([30, 60, 120].includes(saved.rowLength)) element("row-length").value = String(saved.rowLength);
+    element("row-length").value = "120";
     element("storage").textContent = "已恢复播放进度、标记和笔记。";
   } catch {
     element("storage").className = "notice";
@@ -226,8 +226,9 @@ function renderMarks() {
       const bridge = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       bridge.setAttribute("class", "marker-bridge");
       bridge.setAttribute("aria-hidden", "true");
-      const shape = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      shape.setAttribute("class", "marker-shape");
+      const shape = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      shape.setAttribute("class", "marker-car");
+      shape.textContent = "🚗";
       bridge.append(shape);
       bridge.dataset.time = String(time);
       bridge.classList.toggle("draft-marker", time === draftMark && !marks.includes(time));
@@ -236,8 +237,10 @@ function renderMarks() {
       bridgeEntries.push({ bridge, shape, lane });
       const marker = document.createElement("button");
       marker.className = "marker";
+      marker.textContent = "🚗";
+      marker.classList.toggle("draft-marker", time === draftMark && !marks.includes(time));
       marker.style.left = `${position * 100}%`;
-      marker.style.bottom = `${lane * markerLaneHeight}px`;
+      marker.style.bottom = `${Math.min(lane, 1) * markerLaneHeight}px`;
       marker.dataset.time = String(time);
       marker.setAttribute("aria-label", `跳转并打开 ${formatTime(time)} 的笔记`);
       marker.title = `${formatTime(time)} · ${time === draftMark ? "临时定位" : notes[time] ? "查看笔记" : "添加笔记"}`;
@@ -249,7 +252,7 @@ function renderMarks() {
       });
       markers.append(marker);
     });
-    markers.style.height = `${(floatingMarkers ? visibleMarkerLanes : Math.max(visibleMarkerLanes, laneEnds.length)) * markerLaneHeight}px`;
+    markers.style.height = `${visibleMarkerLanes * markerLaneHeight}px`;
     if (!floatingMarkers && laneEnds.length > visibleMarkerLanes) {
       markerViewport.tabIndex = 0;
       markerViewport.title = "此处有密集标记，可在标记区域上下滚动查看";
@@ -264,7 +267,8 @@ function renderMarks() {
         bridge.style.top = `${-viewportHeight}px`;
         bridge.style.height = `${bottom + 2}px`;
         bridge.setAttribute("viewBox", `0 0 20 ${bottom + 2}`);
-        shape.setAttribute("d", `M2 ${top} H14 L11 ${top + 4.5} L14 ${top + 9} H4 V${bottom} H2 Z`);
+        shape.setAttribute("x", "0");
+        shape.setAttribute("y", String(top + 14));
       });
     };
     markerViewport.addEventListener("scroll", updateBridges, { passive: true });
@@ -284,7 +288,7 @@ function updateSelection() {
   element("fullscreen-promote").disabled = !ready || draftMark === null;
   if (!marks.includes(selectedMark)) selectedMark = null;
   element("delete-mark").disabled = !ready;
-  element("selection").textContent = selectedMark === null ? "点击红色小旗可跳转并打开笔记。" : `已跳转到 ${formatTime(selectedMark)} 的标记。`;
+  element("selection").textContent = selectedMark === null ? "点击红色小汽车可跳转并打开笔记。" : `已跳转到 ${formatTime(selectedMark)} 的标记。`;
   element("timeline").querySelectorAll(".marker").forEach((marker) => {
     marker.setAttribute("aria-pressed", String(Number(marker.dataset.time) === selectedMark));
   });
@@ -354,6 +358,7 @@ function loadMaterial(file, key, session = null) {
   objectURL = URL.createObjectURL(file);
   audio.src = objectURL;
   audio.load();
+  if (typeof browserAudio !== "undefined") browserAudio.open(file);
   if (previousURL) URL.revokeObjectURL(previousURL);
   announce("正在读取媒体…");
 }
@@ -377,7 +382,7 @@ audio.addEventListener("error", () => {
   queuedSeek = null;
   setReady(false);
   renderMarks();
-  console.error("My Listening media error", { code: audio.error.code, message: audio.error.message, readyState: audio.readyState, position: audio.currentTime });
+  console.error("Audyssie media error", { code: audio.error.code, message: audio.error.message, readyState: audio.readyState, position: audio.currentTime });
   const message = `浏览器未能完成媒体读取（错误 ${audio.error.code}）。标记和笔记已保留。${audio.error.message ? ` ${audio.error.message}` : ""}`;
   element("fullscreen-message").textContent = message;
   announce(message, true);

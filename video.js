@@ -35,7 +35,7 @@ function renderVideoMarks() {
     const marker = document.createElement("button");
     marker.className = "fullscreen-marker";
     marker.classList.toggle("draft-marker", time === draftMark && !marks.includes(time));
-    marker.textContent = "⚑";
+    marker.textContent = "🚗";
     marker.style.left = `calc(16px + (100% - 32px) * ${fraction})`;
     marker.style.top = "0px";
     marker.setAttribute("aria-label", `${formatTime(time)}，查看笔记`);

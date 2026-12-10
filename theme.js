@@ -1,8 +1,18 @@
 "use strict";
 
-const themeStorageKey = "my-listening:theme:v1";
+const themeStorageKey = document.documentElement.dataset.themeScope === "youtube"
+  ? "my-listening:youtube:theme:v1"
+  : "my-listening:theme:v1";
 let listeningTheme = "light";
-try { if (localStorage.getItem(themeStorageKey) === "night") listeningTheme = "night"; } catch {}
+try {
+  let savedTheme = localStorage.getItem(themeStorageKey);
+  // Preserve the first appearance, then keep YouTube's preference independent.
+  if (savedTheme === null && document.documentElement.dataset.themeScope === "youtube") {
+    savedTheme = localStorage.getItem("my-listening:theme:v1") === "night" ? "night" : "light";
+    localStorage.setItem(themeStorageKey, savedTheme);
+  }
+  if (savedTheme === "night") listeningTheme = "night";
+} catch {}
 
 function applyListeningTheme() {
   document.documentElement.dataset.theme = listeningTheme;

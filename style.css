@@ -180,3 +180,27 @@ html[data-theme="night"] #overall-progress { --overall-green: #69b39a; }
 #timeline[hidden], #transcript[hidden] { display:none; }
 
 .youtube-entry { display:block; padding:12px 8px; color:inherit; text-decoration:none; }
+
+/* Compact rows: retain the existing track width and topmost progress thumb. */
+.timeline-row { padding-top: 2px; padding-bottom: 1px; margin: 1px 0; }
+.marker-viewport { height: 16px; }
+.segment { height: 16px; }
+.marker { min-height: 16px; height: 16px; }
+.marker-bridge { transform: translateX(-10px); }
+#seek-preview { z-index: 100; }
+.located-cue { animation: subtitle-locate 1.5s ease-out; }
+@keyframes subtitle-locate { from { box-shadow: inset 3px 0 #e5bd47; background-color: #e5bd4733; } to { box-shadow: inset 3px 0 transparent; } }
+
+.marker-car { font: 18px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; stroke: none; }
+.marker-bridge.selected .marker-car { stroke: none; filter: none; }
+.marker-bridge.draft-marker .marker-car, .fullscreen-marker.draft-marker { filter: hue-rotate(55deg); opacity: 1; }
+.fullscreen-marker { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+
+/* Cars are the clickable marker itself, above all timeline paint. */
+#timeline .marker-bridges { display:none; }
+#timeline .marker-viewport { position:relative; z-index:6; overflow:visible; pointer-events:none; }
+#timeline .marker { pointer-events:auto; z-index:7; width:28px; max-width:28px; height:22px; min-height:22px; line-height:22px; font:20px/22px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif; border:0; background:transparent; box-shadow:none; }
+#timeline .marker.draft-marker { filter:hue-rotate(55deg); }
+#timeline .marker:hover { z-index:8; }
+
+#timeline .marker, .fullscreen-marker { transform: translateX(-50%) scaleX(-1); }

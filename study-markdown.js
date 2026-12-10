@@ -87,6 +87,8 @@ function openWordEditor(word,value,complete){
 }
 
 function installStudyTools(config){
+ const exportButton=document.createElement('button');exportButton.textContent='导出 Markdown';exportButton.type='button';config.tabs.append(exportButton);
+ exportButton.onclick=()=>{const cues=config.cues();if(!cues.length)return;const text=cues.map(c=>{const timestamp=`${Math.floor(c.start/60)}:${String(Math.floor(c.start%60)).padStart(2,'0')}`;return (c.untimed?'':`**${timestamp}**\n\n`)+c.text;}).join('\n\n');const url=URL.createObjectURL(new Blob([text],{type:'text/markdown;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='Audyssie.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);};
  const dictionary=document.createElement('button');dictionary.type='button';dictionary.id='dictionary-open';dictionary.title='辞书';dictionary.setAttribute('aria-label','打开辞书');
  dictionary.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h7l2 2 2-2h7v16h-7l-2 1-2-1H3zM12 6v15M6 8h3M15 8h3M6 12h3M15 12h3"/></svg>';
  config.toolbar.append(dictionary);

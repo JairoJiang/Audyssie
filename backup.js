@@ -36,7 +36,7 @@ function normalizeBackupSession(value) {
 }
 
 function validateBackup(data) {
-  if (!data || data.app !== "My Listening" || data.version !== 1 || data.mediaIncluded !== false || !Array.isArray(data.materials) || data.materials.length > 5000) throw new Error("不是支持的 My Listening 备份文件，请选择本应用导出的 JSON 文件。");
+  if (!data || !["My Listening", "Audyssie"].includes(data.app) || data.version !== 1 || data.mediaIncluded !== false || !Array.isArray(data.materials) || data.materials.length > 5000) throw new Error("不是支持的 Audyssie 备份文件，请选择本应用导出的 JSON 文件。");
   const seen = new Set();
   return data.materials.map((record) => {
     const material = backupMaterial(record?.key);
@@ -114,12 +114,12 @@ element("backup-export").addEventListener("click", async () => {
   try {
     const sessions = await collectBackupSessions();
     const materials = [...sessions].map(([key, session]) => { backupMaterial(key); return { key, session: normalizeBackupSession(session) }; });
-    const payload = { app: "My Listening", version: 1, exportedAt: new Date().toISOString(), mediaIncluded: false, materials };
+    const payload = { app: "Audyssie", version: 1, exportedAt: new Date().toISOString(), mediaIncluded: false, materials };
     if (backupDownloadURL) URL.revokeObjectURL(backupDownloadURL);
     backupDownloadURL = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
     const download = element("backup-download");
     download.href = backupDownloadURL;
-    download.download = `my-listening-backup-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
+    download.download = `audyssie-backup-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
     download.hidden = false;
     element("backup-message").textContent = `已整理 ${materials.length} 份材料的标记、笔记、播放进度和未过期回收笔记。请点击下载并保存到“文件”、电脑或网盘。不包含音视频原文件，请另外备份；确认文件已保存后再清理网站数据。`;
   } catch {
