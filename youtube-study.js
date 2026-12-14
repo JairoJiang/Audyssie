@@ -59,8 +59,15 @@ $('youtube-speed').onchange=()=>player?.setPlaybackRate?.(Number($('youtube-spee
 $('youtube-locate-text').onclick=()=>{
  const now=player?.getCurrentTime?.()||0;let best=-1,distance=Infinity;
  cues.forEach((cue,i)=>{const delta=Math.abs(cue.start-now);if(!cue.untimed&&delta<distance){distance=delta;best=i;}});
+ if(document.documentElement.classList.contains('study-expanded')){
+  const current=cues.findIndex(c=>!c.untimed && c.start<=now && now<c.end);
+  if(current>=0)best=current;
+ }
  if(best<0){$('status').textContent='请先导入带时间点的字幕。';return;}
- $('text-mode').click();$('text').children[best]?.scrollIntoView({behavior:'smooth',block:'center'});
+ $('text-mode').click();const row=$('text').children[best];
+ row?.scrollIntoView({behavior:'smooth',block:'center'});
+ row?.classList.remove('located-cue');
+ requestAnimationFrame(()=>row?.classList.add('located-cue'));
 };
 $('youtube-locate-time').onclick=()=>{$('time-mode').click();const index=Math.floor((player?.getCurrentTime?.()||0)/120);const rows=$('timeline').children;rows[Math.min(index,rows.length-1)]?.scrollIntoView({behavior:'smooth',block:'center'});};
 setInterval(()=>{

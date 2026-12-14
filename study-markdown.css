@@ -87,3 +87,44 @@ html[data-layout="mobile"] #timeline { display:block !important; }
 .word-card .word-back { width:100%; height:100%; min-width:0; max-width:none; max-height:none; padding:0 4px; font:inherit; line-height:inherit; border-radius:4px; background:#e5e7eb; box-shadow:none; overflow:hidden; }
 
 .word-card .word-back { text-align: center; display: flex; align-items: center; justify-content: center; }
+#study-expand { display:inline-flex; align-items:center; gap:5px; }
+html.study-expanded, html.study-expanded body { overflow:hidden; padding:0; margin:0; height:100dvh; }
+html.study-expanded body:has(#youtube-study-panel),
+html.study-expanded body > main:has(#media-workspace) {
+ display:grid; grid-template-rows:auto minmax(0,1fr); grid-template-columns:100%; gap:0; height:100dvh;
+}
+html.study-expanded .player-dock, html.study-expanded .topbar > :not(.study-tabs),
+html.study-expanded #download-video, html.study-expanded #empty { display:none !important; }
+html.study-expanded[data-layout="desktop"] .topbar {
+ display:flex; justify-content:center; margin:0; padding:3px 8px; min-height:0; position:relative;
+}
+html.study-expanded[data-layout="desktop"] .topbar > .study-tabs {
+ flex:1; flex-wrap:wrap; justify-content:center; padding:0; gap:4px;
+}
+html.study-expanded #study-expand { margin-left:auto; }
+html.study-expanded[data-layout="desktop"].has-video #media-workspace,
+html.study-expanded body main:has(#youtube-study-panel) {
+ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr) !important;
+ grid-template-rows:100%; gap:0; align-items:stretch; height:100%; min-height:0; margin:0;
+}
+html.study-expanded #media-workspace { min-height:0; }
+html.study-expanded #study-panel, html.study-expanded #youtube-study-panel {
+ height:100%; overflow:auto; padding:0 12px 84px; overscroll-behavior:contain;
+}
+#study-locate { display:none; }
+html.study-expanded #study-locate {
+ display:flex; align-items:center; gap:7px; position:fixed; right:26px; bottom:22px;
+ z-index:30; padding:11px 16px; border:0; border-radius:24px; background:#176454;
+ color:white; box-shadow:0 3px 14px #0003; font-size:15px; cursor:pointer;
+}
+html.study-expanded #study-locate:hover { background:#237964;
+}
+html.study-expanded[data-layout="desktop"] #video-stage:not(:fullscreen):not([hidden]),
+html.study-expanded .video {
+ display:flex; flex-direction:column; position:relative; top:0; align-self:stretch;
+ height:100%; min-height:0; border-radius:0; background:#10121a;
+}
+html.study-expanded #audio, html.study-expanded .youtube-frame {
+ flex:1; width:100%; height:0; min-height:0; aspect-ratio:auto; border-radius:0;
+}
+html.study-expanded #status { margin:0; color:white; }

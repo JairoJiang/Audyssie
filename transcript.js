@@ -47,7 +47,9 @@ function nearestSubtitleIndex(cues, time) {
  return best;
 }
 element('locate-subtitle').addEventListener('click',()=>{
- const index=nearestSubtitleIndex(transcriptCues,audio.currentTime || 0);
+ const now=audio.currentTime || 0;
+ const activeIndex=document.documentElement.classList.contains('study-expanded') ? transcriptCues.findIndex(c=>!c.untimed && c.start<=now && now<c.end) : -1;
+ const index=activeIndex>=0 ? activeIndex : nearestSubtitleIndex(transcriptCues,now);
  if(index<0){announce('请先导入带时间点的字幕。',true);return;}
  setStudyView(true);
  const row=element('transcript').querySelectorAll('.transcript-cue')[index];
