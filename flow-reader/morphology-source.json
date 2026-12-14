@@ -1,0 +1,18 @@
+[
+  {
+    "language": "es",
+    "source": "https://raw.githubusercontent.com/explosion/spacy-lookups-data/master/spacy_lookups_data/data/es_lemma_lookup.json",
+    "sha256": "eeda20604e4e5423732b5ff73fe8970b063dbf678d4483e5b37eb4bcdd55b28c",
+    "sourceForms": 491547,
+    "usableForms": 26192,
+    "rule": "Only forms whose lemma has a Chinese definition; exact dictionary entries take precedence."
+  },
+  {
+    "language": "fr",
+    "source": "https://raw.githubusercontent.com/explosion/spacy-lookups-data/master/spacy_lookups_data/data/fr_lemma_lookup.json",
+    "sha256": "474c2d9e8dd55aa7f8eeb2f672e87286fe37f86e95422bb3fb9443d2a1b8c526",
+    "sourceForms": 216849,
+    "usableForms": 17917,
+    "rule": "Only forms whose lemma has a Chinese definition; exact dictionary entries take precedence."
+  }
+]

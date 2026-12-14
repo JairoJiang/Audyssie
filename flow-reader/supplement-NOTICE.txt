@@ -1,0 +1,7 @@
+Flow Reader common-word supplement
+
+Short Chinese glosses authored for this project, not copied from WikDict.
+Used only when the upstream dictionary has no headword. These are concise
+general senses, not context-aware translations. Function words and auxiliary
+verbs may require different treatment in complete sentences.
+The supplement is separate from upstream licensed dictionary data.

@@ -26,7 +26,8 @@ function time(t){return `${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart
 function save(){if(!id)return;try{localStorage.setItem('my-listening:youtube:'+id,JSON.stringify({cues,marks:youtubeMarks,position:player?.getCurrentTime?.()||0}));}catch{$('status').textContent='无法保存字幕，请保留原字幕文件。';}}
 function jump(t){if(!player?.seekTo)return;player.seekTo(t,true);player.playVideo();}
 function render(){ $('text').replaceChildren();if(!cues.length)$('text').textContent='导入 SRT、VTT 或带时间戳的 TXT，点击字幕播放对应句子。';for(const c of cues){const b=document.createElement('div');b.className='cue';const stamp=document.createElement('small');stamp.textContent=c.untimed?'无时间轴':time(c.start);const words=document.createElement('div');renderStudyMarkdown(words,c,save);b.append(stamp,words);b.onclick=()=>{if(!c.untimed&&!studySelectionActive())jump(c.start);};$('text').append(b);}active=-1;}
-function openVideo(){try{const u=new URL($('url').value);if(!['youtube.com','www.youtube.com','m.youtube.com','youtu.be'].includes(u.hostname))throw Error();const next=u.hostname==='youtu.be'?u.pathname.slice(1):u.searchParams.get('v')||u.pathname.split('/')[2];if(!/^[\w-]{11}$/.test(next))throw Error();save();id=next;cues=[];youtubeMarks=[];let position=0;try{const saved=JSON.parse(localStorage.getItem('my-listening:youtube:'+id)||'null');cues=validateCues(saved?.cues);youtubeMarks=Array.isArray(saved?.marks)?[...new Set(saved.marks.filter(t=>Number.isFinite(t)&&t>=0))].sort((a,b)=>a-b):[];position=Number.isFinite(saved?.position)?saved.position:0;}catch{}duration=0;$('timeline').replaceChildren();render();player.cueVideoById({videoId:id,startSeconds:position});$('status').textContent='';$('menu').open=false;}catch{$('status').textContent='请输入有效的 YouTube 视频链接。';}}
+function parseVideoLink(){const u=new URL($('url').value);if(!/^https?:$/.test(u.protocol)||!['youtube.com','www.youtube.com','m.youtube.com','youtu.be'].includes(u.hostname))throw Error();const next=u.hostname==='youtu.be'?u.pathname.slice(1):u.searchParams.get('v')||u.pathname.split('/')[2];if(!/^[\w-]{11}$/.test(next))throw Error();return {u,next};}
+function openVideo(){try{const {u,next}=parseVideoLink();save();id=next;cues=[];youtubeMarks=[];let position=0;try{const saved=JSON.parse(localStorage.getItem('my-listening:youtube:'+id)||'null');cues=validateCues(saved?.cues);youtubeMarks=Array.isArray(saved?.marks)?[...new Set(saved.marks.filter(t=>Number.isFinite(t)&&t>=0))].sort((a,b)=>a-b):[];position=Number.isFinite(saved?.position)?saved.position:0;}catch{}duration=0;$('timeline').replaceChildren();render();player.cueVideoById({videoId:id,startSeconds:position});rememberVideo(id,u.href);$('status').textContent='';$('menu').open=false;}catch{$('status').textContent='请输入有效的 YouTube 视频链接。';}}
 window.onYouTubeIframeAPIReady=()=>{player=new YT.Player('player',{width:'100%',height:'390',playerVars:{playsinline:1,origin:location.origin},events:{onReady:openVideo,onError:event=>{$('status').textContent=`YouTube 播放失败（${event.data}），视频可能限制嵌入或当前网络不可用。`;},onStateChange:()=>save()}});};
 $('open').onclick=()=>{if(player?.cueVideoById)openVideo();else $('status').textContent='YouTube 播放器尚未加载，请检查网络。';};
 $('text-mode').onclick=()=>{$('text').hidden=false;$('timeline').hidden=true;};$('time-mode').onclick=()=>{$('text').hidden=true;$('timeline').hidden=false;};
@@ -93,7 +94,55 @@ setInterval(()=>{
  const signature=id+':'+duration+':'+youtubeMarks.join(',');if(signature!==renderedMarkSignature){renderedMarkSignature=signature;renderYoutubeCars();}
 },300);
 
-function showFullVideoUrl(){ $('full-video-url').textContent=$('url').value; }
+const linkKey='audyssie:youtube-links:v1';
+let links=[];
+try {
+ const records=JSON.parse(localStorage.getItem(linkKey)||'[]');
+ if(Array.isArray(records))links=records.filter(r=>r && /^[\w-]{11}$/.test(r.id));
+ for(const key of Object.keys(localStorage)){
+  const old=key.match(/^my-listening:youtube:([\w-]{11})$/);
+  if(old&&!links.some(r=>r.id===old[1]))links.push({id:old[1],url:'https://www.youtube.com/watch?v='+old[1]});
+ }
+} catch {}
+if(!suppliedLink && links.length)$('url').value=links[0].url;
+function rememberVideo(video,url,name){
+ const previous=links.find(r=>r.id===video);
+ links=[{id:video,url,name:name??previous?.name??'',saved:name!==undefined||!!previous?.saved},...links.filter(r=>r.id!==video)];
+ try{localStorage.setItem(linkKey,JSON.stringify(links));}
+ catch{$('status').textContent='链接未能保存到浏览器。';return false;}
+ return true;
+}
+function renderLinks(){
+ const panel=$('full-video-url');
+ panel.replaceChildren();
+ const line=document.createElement('div');
+ line.textContent=$('url').value;
+ panel.append(line);
+ function button(label,action){
+  const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=action;return b;
+ }
+ function rename(video,url){
+  const name=prompt('备注视频名称',links.find(r=>r.id===video)?.name||'');
+  if(name===null)return;
+  if(rememberVideo(video,url,name.trim())){renderLinks();$('url').focus();}
+ }
+ panel.append(button('保存当前链接',()=>{
+  try{const {next,u}=parseVideoLink();rename(next,u.href);}
+  catch{$('status').textContent='请输入有效的 YouTube 视频链接。';}
+ }));
+ for(const saved of [true,false]){
+  const items=links.filter(r=>!!r.saved===saved);
+  if(!items.length)continue;
+  const title=document.createElement('strong');title.textContent=saved?'已保存':'最近打开';panel.append(title);
+  for(const r of items){
+   const row=document.createElement('div');row.className='link-row';
+   const choose=button(r.name||r.url,()=>{$('url').value=r.url;$('open').click();$('open').focus();});
+   choose.title=r.url;
+   row.append(choose,button('备注',()=>rename(r.id,r.url)));panel.append(row);
+  }
+ }
+}
+function showFullVideoUrl(){ renderLinks(); }
 $('url').addEventListener('focus',showFullVideoUrl);
 $('url').addEventListener('input',showFullVideoUrl);
 $('url').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();$('open').click();$('url').blur();}else if(event.key==='Escape')$('url').blur();});

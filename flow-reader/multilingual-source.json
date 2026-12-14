@@ -1,0 +1,18 @@
+[
+  {
+    "language": "es",
+    "url": "https://download.wikdict.com/dictionaries/tei/recommended/spa-zho.tei",
+    "sha256": "de8e5b108e8517127646ffc4589c87c29f61567a3c5807d3e2fde06a8bac4afc",
+    "entries": 6163,
+    "license": "https://creativecommons.org/licenses/by-sa/3.0/legalcode",
+    "edition": "2025.11.21"
+  },
+  {
+    "language": "fr",
+    "url": "https://download.wikdict.com/dictionaries/tei/recommended/fra-zho.tei",
+    "sha256": "b2af9d0f20e7e3c1332a963719565da6d728a5676c149fa4c9c00df303bd3eeb",
+    "entries": 10573,
+    "license": "https://creativecommons.org/licenses/by-sa/3.0/legalcode",
+    "edition": "2025.11.21"
+  }
+]

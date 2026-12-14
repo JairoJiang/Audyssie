@@ -32,12 +32,40 @@ const browserAudio = (() => {
  // Resume Web Audio in the user's activation, including keyboard playback.
  for(const name of ['pointerdown','keydown'])document.addEventListener(name,()=>{if(worker){context ||= new AudioContext();context.resume().catch(()=>{});}},{capture:true});
  setInterval(tick,100);
- return {open(file){
-  worker?.terminate();stop();pcmCache=null;
+ // Only inspect the movie metadata. Skip media payloads even on large files.
+ async function needsDecoder(file){
+  for(let pos=0;pos+8<=file.size;){
+   const header=new DataView(await file.slice(pos,pos+16).arrayBuffer());
+   let size=header.getUint32(0), start=8;
+   if(size===1){size=Number(header.getBigUint64(8));start=16;}
+   if(!size)size=file.size-pos;
+   if(size<start || pos+size>file.size)return false;
+   if(header.getUint32(4)===0x6d6f6f76){
+    const end=pos+size;
+    for(let i=pos+start;i<end;i+=262144){
+     const chunk=await file.slice(i,Math.min(i+262147,end)).arrayBuffer();
+     if(/ac-3|ec-3/.test(new TextDecoder('latin1').decode(chunk)))return true;
+    }
+    return false;
+   }
+   pos+=size;
+  }
+  return false;
+ }
+ let opened=0;
+ return {async open(file){
+  const request=++opened;
+  worker?.terminate();worker=null;stop();pcmCache=null;
   if(active)audio.muted=previousMuted;
   active=false;buffering=false;
   if(!/\.(mp4|m4v|mov)$/i.test(file.name))return;
-  worker=new Worker('browser-audio-worker.mjs',{type:'module'});
+  try {
+   if(!await needsDecoder(file) || request!==opened)return;
+   worker=new Worker('browser-audio-worker.mjs',{type:'module'});
+  } catch(error) {
+   if(request===opened)libraryWarning('无法读取兼容音轨：'+error.message);
+   return;
+  }
   const current=worker;
   worker.onmessage=({data})=>{
    if(current!==worker)return;
@@ -50,7 +78,7 @@ const browserAudio = (() => {
    else if(data.type==='empty')pending=false;
    else if(data.type==='error'){stop();worker.terminate();worker=null;if(active)audio.muted=previousMuted;active=false;libraryWarning('网页音轨解码失败：'+data.message);}
   };
-  worker.onerror=()=>{stop();worker.terminate();worker=null;if(active)audio.muted=previousMuted;active=false;libraryWarning('网页解码器未能加载。请用本机启动入口或 HTTPS 网页打开。');};
+  worker.onerror=()=>{if(current!==worker)return;stop();worker.terminate();worker=null;if(active)audio.muted=previousMuted;active=false;libraryWarning('AC-3 音轨解码器加载失败，请检查本机服务和 vendor 目录。');};
   worker.postMessage({type:'init',file});
  }};
 })();

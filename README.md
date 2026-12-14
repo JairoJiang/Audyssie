@@ -78,7 +78,7 @@ PC 鼠标移入笔记图标自动打开；从图标移入列表或详情窗时�
 4. 等待部署完成，用 Pages 提供的同一个网址访问：电脑显示电脑布局，手机显示移动布局。
 5. iPhone 用 Safari 打开该网址，通过分享菜单“添加到主屏幕”。若显示“作为 Web App 打开”，启用它。
 
-如果更新原仓库，请覆盖原先同名文件并补齐新增文件。若把整个合并版文件夹作为子目录上传，则网址后面需要带 /my-listening-unified/。
+如果更新原仓库，请覆盖原先同名文件并补齐新增文件。若把整个合并版文件夹作为子目录上传，则网址后面需要带 /Audyssie/。
 
 ## 预览与验证
 
@@ -141,3 +141,9 @@ PC 鼠标移入笔记图标自动打开；从图标移入列表或详情窗时�
 依赖随网页附带，不访问 CDN：MP4Box 2.6.0（BSD-3-Clause）与 @audio/decode-eac3 1.0.0（LGPL-2.1-or-later）。原始许可证位于 vendor 下。解码器来源 https://github.com/audiojs/decode/tree/main/packages/decode-eac3 ，对应 FFmpeg release/7.1；构建说明见上游 build.sh。
 
 开发验证：在本目录运行 node test-browser-audio.mjs（测试材料路径见脚本）。测试 AAC 原生路径及 AC-3 的多个前后跳转位置，检查 PCM 长度、时间戳与有效声音。浏览器音画同步需另行实际播放检查。
+
+
+### Flow Reader（电脑端）
+电脑端右上角菜单 → Flow Reader，在新标签页打开随站点附带的 flow-reader/index.html。来源为工作区 flow-reader/public 的完整静态副本，原项目未修改；更新原项目后需重新同步 public 文件夹。无需额外 Node 服务，也可随整个 Audyssie 目录部署。旧地址的浏览器记录不会跨来源自动迁移，请保留原 Markdown 和旧地址。
+
+用户界面约定：后续未另行说明的页面功能调整仅针对电脑端，手机端保持现状。

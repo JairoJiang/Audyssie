@@ -51,3 +51,8 @@ html[data-theme="night"] .youtube-link-bar .youtube-back { color:#a4c6ba; backgr
 #open:active { transform:translateY(1px); }
 html[data-theme="night"] #open { background:#315f51; border-color:#5d8979; color:#edf1ee; }
 html[data-theme="night"] #open:hover { background:#3b705f; }
+.youtube-full-link { width:min(520px,calc(100vw - 96px)); max-height:60vh; overflow:auto; }
+.youtube-full-link strong { display:block; margin-top:12px; font-size:13px; }
+.youtube-full-link .link-row { display:flex; align-items:center; gap:8px; }
+.youtube-full-link button { color:inherit; font-size:14px; padding:8px 4px; white-space:nowrap; }
+.youtube-full-link .link-row button:first-child { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; text-align:left; }

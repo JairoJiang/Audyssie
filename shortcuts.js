@@ -14,14 +14,24 @@ const shortcutDefinitions = [
   { id: "rangePlay", label: "从时间段起点播放", key: "a", run: () => jumpRange(false) },
   { id: "rangeFinish", label: "跳至时间段终点", key: "s", run: () => jumpRange(true) }
 ];
-const shortcutStorageKey = "my-listening:shortcuts:v1";
+const desktopKeys = document.documentElement.dataset.layout === 'desktop';
+if (desktopKeys) {
+  shortcutDefinitions[1].ctrl = shortcutDefinitions[2].ctrl = true;
+  shortcutDefinitions[3].shift = shortcutDefinitions[4].shift = true;
+  for (const direction of [-1, 1]) shortcutDefinitions.push({
+    id: direction < 0 ? 'rewind' : 'forward', label: direction < 0 ? '后退 5 秒' : '快进 5 秒',
+    key: direction < 0 ? 'ArrowLeft' : 'ArrowRight',
+    run: () => seek(audio.currentTime + direction * 5)
+  });
+}
+const shortcutStorageKey = desktopKeys ? 'my-listening:shortcuts:v2' : 'my-listening:shortcuts:v1';
 const shortcutDialog = element("shortcuts-dialog");
 let recordingShortcut = null;
 let shortcutBindings = defaultShortcuts();
 let shortcutStorageWarning = "";
 
 function defaultShortcuts() {
-  return shortcutDefinitions.map((definition) => ({ key: definition.key, ctrl: !!definition.ctrl, alt: false, meta: false, shift: false }));
+  return shortcutDefinitions.map((definition) => ({ key: definition.key, ctrl: !!definition.ctrl, alt: false, meta: false, shift: !!definition.shift }));
 }
 
 function bindingFromEvent(event) {
@@ -42,7 +52,11 @@ function validBinding(binding) {
 }
 
 try {
-  const saved = JSON.parse(localStorage.getItem(shortcutStorageKey) || "null");
+  const stored = localStorage.getItem(shortcutStorageKey);
+  const saved = JSON.parse(stored || localStorage.getItem('my-listening:shortcuts:v1') || 'null');
+  if (desktopKeys && !stored && Array.isArray(saved)) {
+    for (let i=1;i<=4 && i<saved.length;i++) saved[i]=shortcutBindings[i];
+  }
   if (Array.isArray(saved) && saved.length <= shortcutDefinitions.length && saved.every(validBinding) && new Set(saved.map(bindingSignature)).size === saved.length) shortcutBindings = [...saved, ...defaultShortcuts().slice(saved.length)];
   // Preserve older custom bindings and give new actions conflict-free defaults.
   const occupied = new Set();

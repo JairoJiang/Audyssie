@@ -1,0 +1,6 @@
+{
+  "source": "https://raw.githubusercontent.com/skywind3000/ECDICT/master/ecdict.csv",
+  "sha256": "d1ecbdf9ee2b920afb6f430ca6b6bb9f559588cf0dff86e04bd255f9390843cc",
+  "basic_entries": 14296,
+  "rule": "Exclude zk/gk/cet4 headwords and their listed inflections plus function words; unclassified entries remain available. Approximation, not an official CET6 syllabus."
+}

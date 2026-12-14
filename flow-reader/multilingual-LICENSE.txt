@@ -1,0 +1,19 @@
+Spanish-Chinese and French-Chinese dictionary data
+
+Attribution: Wiktionary contributors, DBnary, WikDict / Karl Bartel.
+Source: https://download.wikdict.com/dictionaries/tei/recommended/
+Source project: https://www.wikdict.com/page/about
+Upstream source and contributor histories: https://www.wiktionary.org/
+Extraction: http://kaiko.getalp.org/about-dbnary/
+
+Licensed under Creative Commons Attribution-ShareAlike 3.0 Unported:
+https://creativecommons.org/licenses/by-sa/3.0/
+https://creativecommons.org/licenses/by-sa/3.0/legalcode
+
+Modifications for Flow Reader: extracted Chinese translation quotes into JSON;
+omitted pronunciation, part-of-speech and source-language definitions; normalized
+headword case and apostrophes; merged duplicate meanings; omitted entries with
+no Chinese characters. These adapted dictionary datasets remain CC BY-SA 3.0.
+No endorsement by upstream contributors is implied. Supplied without warranty.
+Exact source URLs, editions and SHA-256 checksums: multilingual-source.json.
+This license applies to these dictionary datasets, not the ECDICT dataset.
