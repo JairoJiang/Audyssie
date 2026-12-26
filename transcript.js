@@ -48,7 +48,7 @@ function nearestSubtitleIndex(cues, time) {
 }
 element('locate-subtitle').addEventListener('click',()=>{
  const now=audio.currentTime || 0;
- const activeIndex=document.documentElement.classList.contains('study-expanded') ? transcriptCues.findIndex(c=>!c.untimed && c.start<=now && now<c.end) : -1;
+ const activeIndex=mainStudyDesktop ? transcriptCues.findIndex(c=>!c.untimed && c.start<=now && now<c.end) : -1;
  const index=activeIndex>=0 ? activeIndex : nearestSubtitleIndex(transcriptCues,now);
  if(index<0){announce('请先导入带时间点的字幕。',true);return;}
  setStudyView(true);
@@ -57,3 +57,34 @@ element('locate-subtitle').addEventListener('click',()=>{
  row?.classList.remove('located-cue');
  requestAnimationFrame(()=>row?.classList.add('located-cue'));
 });
+
+if(mainStudyDesktop){
+ element('import').textContent='导入材料';
+ element('view-text').textContent='字幕';
+ element('view-text').addEventListener('click',()=>element('view-text').blur());
+ const help=document.createElement('p');
+ help.textContent='Enter 定位字幕 · 选中文字后按 H 高亮并写笔记 · 笔记中 Enter 完成，Shift + Enter 换行';
+ element('shortcut-fields').before(help);
+ const markerEditor=element('note-text');
+ markerEditor.style.resize='none';
+ markerEditor.addEventListener('keydown',event=>{
+  if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing&&event.keyCode!==229){
+   event.preventDefault();event.stopPropagation();element('note-save').click();
+  }
+ });
+ document.addEventListener('keydown',event=>{
+  if(event.isComposing||event.keyCode===229||event.altKey||event.metaKey||event.shiftKey||
+     document.querySelector('dialog[open],#menu[open]')||event.target.closest('textarea,input:not([type=range]),select,[contenteditable],summary,[role=menu]'))return;
+  if(!event.ctrlKey&&event.key.toLowerCase()==='h'){
+   const selection=getSelection();
+   if(!selection.rangeCount||selection.isCollapsed)return;
+   let node=selection.getRangeAt(0).startContainer;
+   while(node&&!selectionHandlers.has(node))node=node.parentNode;
+   if(node&&selectionHandlers.get(node)(true)){event.preventDefault();event.stopImmediatePropagation();}
+  }else if(!event.ctrlKey&&event.key==='Enter'&&document.fullscreenElement!==videoStage&&
+           !event.target.closest('.word-card,.range-band,#notes-page,#note-detail-window,.topbar button:not(#view-text):focus-visible')&&ready){
+   event.preventDefault();event.stopImmediatePropagation();
+   if(!event.repeat)element('locate-subtitle').click();
+  }
+ },true);
+}

@@ -1,4 +1,20 @@
 "use strict";
+const mainStudyDesktop = document.documentElement.dataset.layout==='desktop' && !!document.getElementById('transcript');
+const selectionHandlers=new WeakMap();
+function previewWordNote(word, text, edit, restore){
+ const panel=document.createElement('dialog');
+ panel.className='word-editor word-preview';
+ const title=document.createElement('h2'),body=document.createElement('div');
+ title.textContent=word;body.textContent=text;
+ const actions=document.createElement('footer'),change=document.createElement('button'),close=document.createElement('button');
+ change.textContent='编辑';close.textContent='关闭';
+ actions.append(change,close);panel.append(title,body,actions);
+ panel.onclose=()=>{panel.remove();restore();if(panel.returnValue==='edit')edit();};
+ close.onclick=()=>panel.close();change.onclick=()=>panel.close('edit');
+ panel.onclick=e=>{if(e.target===panel)panel.close();};
+ (document.fullscreenElement||document.body).append(panel);panel.showModal();
+}
+
 function renderStudyMarkdown(host, cue, save) {
  cue.cards ||= {};
  host.replaceChildren();
@@ -20,7 +36,11 @@ function renderStudyMarkdown(host, cue, save) {
     for(const type of ['click','dblclick','keydown','pointerdown'])card.addEventListener(type,e=>e.stopPropagation());
     let returnTimer, clickTimer;
     function showFront(){clearTimeout(returnTimer);clearTimeout(clickTimer);back.hidden=true;face.hidden=false;}
-    face.addEventListener('click',()=>{clearTimeout(returnTimer);face.hidden=true;back.hidden=false;back.focus({preventScroll:true});returnTimer=setTimeout(showFront,5000);});
+    face.addEventListener('click',()=>{clearTimeout(returnTimer);face.hidden=true;back.hidden=false;back.focus({preventScroll:true});
+     if(mainStudyDesktop && cue.cards[key] && (back.scrollHeight>back.clientHeight || back.scrollWidth>back.clientWidth || note.offsetHeight>back.clientHeight || note.offsetWidth>back.clientWidth)){
+      previewWordNote(match[1],cue.cards[key],edit,showFront);return;
+     }
+     returnTimer=setTimeout(showFront,5000);});
     back.addEventListener('click',()=>{clearTimeout(clickTimer);clickTimer=setTimeout(showFront,350);});
     function edit(){clearTimeout(clickTimer);clearTimeout(returnTimer);openWordEditor(match[1],cue.cards[key] || '',value=>{cue.cards[key]=value;save();note.textContent=value || '双击写笔记';back.hidden=true;face.hidden=false;face.focus({preventScroll:true});});}
     back.addEventListener('dblclick',e=>{e.preventDefault();edit();});
@@ -49,19 +69,29 @@ function renderStudyMarkdown(host, cue, save) {
   if(list)row.className='markdown-list-item';
   const content=heading?heading[2]:quote?quote[1]:list?list[1]:line;inline(row,content,sourceOffset+line.indexOf(content));sourceOffset+=line.length+1;if(!line)row.append(document.createElement('br'));host.append(row);
  }
- host.onpointerup=()=>setTimeout(()=>{
+ function prepareSelection(immediate=false){
   const selection=window.getSelection();if(!selection || selection.isCollapsed || !selection.rangeCount)return;
   const range=selection.getRangeAt(0);
   if(!host.contains(range.startContainer)||!host.contains(range.endContainer))return;
   if(!offsets.has(range.startContainer)||!offsets.has(range.endContainer))return;
   const start=offsets.get(range.startContainer)+range.startOffset,end=offsets.get(range.endContainer)+range.endOffset;
   const raw=cue.text.slice(start,end);if(!raw.trim()||raw.includes('==')||raw.includes('\n'))return;
-  showHighlightAction(range.getBoundingClientRect(),()=>{
+  const apply=()=>{
    const before=[...cue.text.slice(0,start).matchAll(/==([\s\S]+?)==/g)].length;
    const shifted={};for(const [key,value] of Object.entries(cue.cards)){const colon=key.indexOf(':');const index=Number(key.slice(0,colon));shifted[`${index>=before?index+1:index}${key.slice(colon)}`]=value;}cue.cards=shifted;
    cue.text=cue.text.slice(0,start)+'=='+raw+'=='+cue.text.slice(end);save();selection.removeAllRanges();renderStudyMarkdown(host,cue,save);
-  });
- },0);
+   if(mainStudyDesktop)openWordEditor(raw,cue.cards[before+':'+raw]||'',value=>{
+    cue.cards[before+':'+raw]=value;save();renderStudyMarkdown(host,cue,save);
+   });
+  };
+  if(immediate){
+   if(highlightAction)highlightAction.hidden=true;
+   selectionGraceUntil=Date.now()+400;apply();
+  }else showHighlightAction(range.getBoundingClientRect(),apply);
+  return true;
+ }
+ selectionHandlers.set(host,prepareSelection);
+ host.onpointerup=()=>setTimeout(()=>prepareSelection(),0);
 
 }
 
@@ -78,10 +108,11 @@ function openWordEditor(word,value,complete){
  const dialog=document.createElement('dialog');dialog.className='word-editor';
  const title=document.createElement('h2');title.textContent=word;
  const editor=document.createElement('textarea');editor.value=value;editor.setAttribute('aria-label','词义笔记');
+ if(mainStudyDesktop)editor.style.resize='none';
  const footer=document.createElement('div');const done=document.createElement('button');done.textContent='完成';footer.append(done);dialog.append(title,editor,footer);
  (document.fullscreenElement||document.body).append(dialog);
  let finished=false;function finish(){if(finished)return;finished=true;complete(editor.value);dialog.close();dialog.remove();}
- dialog.addEventListener('keydown',event=>{event.stopPropagation();if(event.ctrlKey&&event.key==='Enter'&&!event.isComposing){event.preventDefault();finish();}});
+ dialog.addEventListener('keydown',event=>{event.stopPropagation();if((mainStudyDesktop ? !event.shiftKey : event.ctrlKey)&&event.key==='Enter'&&!event.isComposing&&event.keyCode!==229){event.preventDefault();finish();}});
  done.onclick=finish;dialog.ondblclick=event=>{event.preventDefault();finish();};dialog.oncancel=event=>{event.preventDefault();finish();};
  dialog.showModal();editor.focus({preventScroll:true});
 }
@@ -89,6 +120,10 @@ function openWordEditor(word,value,complete){
 function installStudyTools(config){
  const exportButton=document.createElement('button');exportButton.textContent='导出 Markdown';exportButton.type='button';config.tabs.append(exportButton);
  exportButton.onclick=()=>{const cues=config.cues();if(!cues.length)return;const text=cues.map(c=>{const timestamp=`${Math.floor(c.start/60)}:${String(Math.floor(c.start%60)).padStart(2,'0')}`;return (c.untimed?'':`**${timestamp}**\n\n`)+c.text;}).join('\n\n');const url=URL.createObjectURL(new Blob([text],{type:'text/markdown;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='Audyssie.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);};
+ if(mainStudyDesktop){
+  exportButton.textContent='导出';
+  exportButton.onclick=()=>exportStudyDocument('Audyssie 字幕',[{name:element('filename').textContent,rows:config.cues().map(c=>({word:c.text,time:studyStamp(c)}))}],true);
+ }
  const dictionary=document.createElement('button');dictionary.type='button';dictionary.id='dictionary-open';dictionary.title='辞书';dictionary.setAttribute('aria-label','打开辞书');
  dictionary.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h7l2 2 2-2h7v16h-7l-2 1-2-1H3zM12 6v15M6 8h3M15 8h3M6 12h3M15 12h3"/></svg>';
  config.toolbar.append(dictionary);
@@ -118,6 +153,7 @@ function installStudyTools(config){
    }});
    if(!count)list.textContent='当前材料还没有高亮词。';
   }
+  if(mainStudyDesktop)installVocabularyScope(heading,list,populate,config);
   populate();
   close.onclick=()=>dialog.close();dialog.addEventListener('close',()=>dialog.remove());(document.fullscreenElement||document.body).append(dialog);dialog.showModal();
  };

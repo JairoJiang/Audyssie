@@ -45,16 +45,26 @@ try{
     library=historyStore(db);resolveStorage();
     db.onversionchange=()=>{db.close();library=undefined;db=undefined;};
     const transaction=db.transaction('reading'),record=transaction.objectStore('reading').get('latest'),position=transaction.objectStore('reading').get('position');
-    transaction.oncomplete=()=>{if(!reading&&!dirty&&!$('input').value&&record.result){saved=record.result;if(position.result?.revision===saved.revision)saved.progress=position.result.progress;$('input').value=saved.text;$('markdown').checked=!!saved.markdown;revision=saved.revision||0;$('resume').hidden=false;}};
+    transaction.oncomplete=()=>{if(!reading&&!dirty&&!$('input').value&&record.result){saved=record.result;activeMaterial=saved.vaultId;if(position.result?.revision===saved.revision)saved.progress=position.result.progress;$('input').value=saved.text;$('markdown').checked=!!saved.markdown;revision=saved.revision||0;$('resume').hidden=false;
+      if(activeMaterial)library.get(activeMaterial).then(doc=>{if(doc?.id===activeMaterial&&doc.title){materialTitle=doc.title;editingSource=doc.text;if(doc.isPdf)void displayPdf(doc);rememberTab();}});
+      rememberTab();renderEditor();}};
     if(dirty)persist();
   };
 }catch{status('无法保存到本地，仍可阅读。');resolveStorage();}
-async function archiveMaterial(){
+function newVaultId(){
+ return Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function archiveMaterial(source={}){
+  if(pdfState)return;
   const text=$('input').value,language=$('language').value,markdown=$('markdown').checked,title=materialTitle;
   if(!text.trim())return;
   await storageReady;if(!library)return;
   if(activeMaterial&&text===archivedText&&language===archivedLanguage&&markdown===archivedMarkdown)return;
-  try{const meta=await library.save({text,language,markdown,title});if($('input').value===text&&$('language').value===language){activeMaterial=meta.id;archivedText=text;archivedLanguage=language;archivedMarkdown=markdown;}}
+  const tab=vaultTabs[tabIndex];
+  const id=activeMaterial||(tab.draftId??=newVaultId());
+  try{const meta=await library.save({text,language,markdown,title,outline:$('outline').checked,id,...source,...(!activeMaterial?{fileId:source.fileId||id}:{})});if(tab===vaultTabs[tabIndex]&&$('input').value===text&&$('language').value===language){activeMaterial=meta.id;
+    if(saved?.vaultId!==meta.id){dirty=true;persist();}
+    archivedText=text;archivedLanguage=language;archivedMarkdown=markdown;}}
   catch{status('材料历史保存失败，请保留原文件。');}
 }
 $('history-open').onclick=async()=>{
@@ -71,16 +81,16 @@ function persist(){
   try{
     const transaction=db.transaction('reading','readwrite'),store=transaction.objectStore('reading');
     if(dirty){
-      revision++;saved={text:reading?current:$('input').value,markdown:$('markdown').checked,revision,progress:reading?progress():0};
+      revision++;saved={vaultId:activeMaterial,text:reading?current:$('input').value,markdown:$('markdown').checked,revision,progress:reading?progress():0};
       store.put(saved,'latest');dirty=false;
     }
     store.put({revision,progress:reading?progress():saved?.progress||0},'position');
-    if(reading&&activeMaterial&&current===archivedText)void library?.position(activeMaterial,progress()).catch(()=>status('历史进度保存失败。'));
+    if(reading&&!pdfState&&activeMaterial&&current===archivedText)void library?.position(activeMaterial,progress()).catch(()=>status('历史进度保存失败。'));
     transaction.onerror=()=>{dirty=true;status('保存失败，请保留原文。');};
   }catch{dirty=true;status('保存失败，请保留原文。');}
 }
 function queueSave(){clearTimeout(saveTimer);saveTimer=setTimeout(persist,800);}
-$('input').oninput=()=>{dirty=true;materialTitle='';activeMaterial=undefined;queueSave();};
+$('input').oninput=()=>{dirty=true;queueSave();};
 $('markdown').onchange=()=>{dirty=true;queueSave();};
 window.addEventListener('scroll',()=>{if(reading&&!rendering)queueSave();},{passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)persist();});
@@ -116,24 +126,38 @@ function observeParagraphs(){
   },{rootMargin:'600px 0px'});
   for(const paragraph of $('article').children)observer.observe(paragraph);
 }
-async function start(position=0){
+async function start(position=0,caret=null){
+  if(pdfState)return;
   if(rendering)return;
   const text=$('input').value;if(!text.trim()){status('请先粘贴文章。');return;}
-  rendering=true;await prepareNotes(text);clearTimeout(saveTimer);observer?.disconnect();flips.reset();
+  rendering=true;await syncEdits(text);await prepareNotes(text);clearTimeout(saveTimer);observer?.disconnect();flips.reset();
   dirty=dirty||text!==current;current=text;reading=true;document.body.classList.add('reading-mode');
   $('editor').hidden=true;$('reader').hidden=false;$('reading-tools').hidden=false;$('edit').hidden=false;
   $('language').disabled=true;$('flip').disabled=true;$('start').disabled=true;
-  $('reset').disabled=!$('flip').checked;$('article').replaceChildren();partsByParagraph=new WeakMap();
+  $('article').replaceChildren();partsByParagraph=new WeakMap();
   status('正在排版…');
   let count=0,fragment=document.createDocumentFragment(),batch=0,noteIndex=0,cardIndex=0;
   const listCards=$('outline').checked && /^[-+*]\s+.+\r?\n[ \t\u00a0]+[-+*]\s+/m.test(text);
   if(listCards)$('markdown').checked=true;
   const blocks=$('markdown').checked?($('outline').checked?outlineBlocks(text):markdownBlocks(text)):[{tag:'div',text}];
+  const offsets=[0];
+  for(const match of text.matchAll(/\n/g))offsets.push(match.index+1);
+  let sourceLine=0;
   for(const block of blocks){
-    if(block.back!==undefined){$('article').append(fragment);fragment=document.createDocumentFragment();$('article').append(createOutlineCard(block,cardIndex++));continue;}
+    const line=block.sourceStart??sourceLine;
+    let sourceOffset=offsets[line]??text.length;
+    let blockStart=sourceOffset;
+    sourceLine=block.sourceEnd??(line+1);
+    if(block.tag==='pre')sourceLine+=block.text.split('\n').length;
+    if($('markdown').checked && block.tag!=='pre' && block.text.trim()){
+      const prefix=text.slice(sourceOffset,offsets[line+1]).indexOf(block.text);
+      if(prefix>0)sourceOffset+=prefix;
+    }
+    if(block.back!==undefined){$('article').append(fragment);fragment=document.createDocumentFragment();const card=createOutlineCard(block,cardIndex++);card.dataset.sourceOffset=sourceOffset;card.dataset.blockStart=blockStart;$('article').append(card);continue;}
     const chunks=block.text.match(/[\s\S]{1,1800}(?:\s|$)|[\s\S]{1,1800}/g)||[''];
     for(const chunk of chunks){
       const paragraph=document.createElement(block.tag);paragraph.className='paragraph';paragraph.dataset.noteIndex=noteIndex++;
+      paragraph.dataset.blockStart=blockStart;paragraph.dataset.sourceOffset=sourceOffset;sourceOffset+=chunk.length;blockStart=sourceOffset;
       const parts=$('markdown').checked&&block.tag!=='pre'?inlineMarkdown(chunk):[{tag:'span',text:chunk}];
       partsByParagraph.set(paragraph,parts);fillParagraph(paragraph,false);fragment.append(paragraph);
       for(const part of parts)count+=(part.text.match(/[\p{Script=Latin}\p{M}]+(?:['’\-][\p{Script=Latin}\p{M}]+)*/gu)||[]).length;
@@ -142,8 +166,9 @@ async function start(position=0){
   }
   $('article').append(fragment);$('count').textContent=count.toLocaleString()+' 词';status('');
   $('language').disabled=false;$('flip').disabled=false;$('start').disabled=false;
-  await new Promise(requestAnimationFrame);scrollTo(0,position*Math.max(0,document.documentElement.scrollHeight-innerHeight));
-  applyHighlightPreferences();rendering=false;updateToc();observeParagraphs();persist();void archiveMaterial();void selectDictionary();
+  await new Promise(requestAnimationFrame);if(caret===null||caret===0)scrollTo(0,position*Math.max(0,document.documentElement.scrollHeight-innerHeight));
+  else locateEditorCaret(caret);
+  applyHighlightPreferences();rendering=false;updateToc();setupSections();observeParagraphs();persist();void archiveMaterial().then(rememberTab);void selectDictionary();
 }
 function rerender(){
   flips.reset();settings();
@@ -151,11 +176,57 @@ function rerender(){
 }
 $('flip').onchange=rerender;
 $('language').onchange=rerender;
-$('start').onclick=()=>start();
+function locateEditorCaret(caret){
+  const blocks=[...$('article').children];
+  const target=blocks.reverse().find(el=>Number(el.dataset.blockStart)<=caret)||blocks.at(-1);
+  if(!target)return;
+  target.scrollIntoView({block:'center',behavior:'instant'});
+  if(target.offsetHeight<100||target.matches('.outline-row'))return;
+  let remaining=Math.max(0,caret-Number(target.dataset.sourceOffset));
+  const walker=document.createTreeWalker(target,NodeFilter.SHOW_TEXT);
+  for(let node;node=walker.nextNode();){
+    if(node.parentElement.closest('.note-back,.note-return,.meaning,.markdown-note-back'))continue;
+    if(remaining>node.length){remaining-=node.length;continue;}
+    const range=document.createRange();
+    range.setStart(node,remaining);range.collapse(true);
+    const rect=range.getBoundingClientRect();
+    if(rect.height)window.scrollBy(0,rect.top-innerHeight*.4);
+    break;
+  }
+}
+$('start').onclick=()=>{
+  const input=$('input');
+  readFromEditor();
+};
 $('resume').onclick=()=>start(saved?.progress||0);
-$('edit').onclick=()=>{if(rendering)return;persist();reading=false;document.body.classList.remove('reading-mode');observer?.disconnect();flips.reset();$('reader').hidden=true;$('document-outline').hidden=true;$('reading-tools').hidden=true;$('edit').hidden=true;$('editor').hidden=false;$('resume').hidden=false;scrollTo(0,0);};
-$('reset').onclick=()=>flips.reset();
-$('file').onchange=async()=>{const file=$('file').files[0];if(!file)return;if(reading)$('edit').click();try{$('input').value=await file.text();materialTitle=file.name;activeMaterial=undefined;$('markdown').checked=/\.(md|markdown)$/i.test(file.name);dirty=true;queueSave();await archiveMaterial();status('已导入 '+file.name);}catch{status('无法读取此文件。');}finally{$('file').value='';}};
+$('edit').onclick=()=>{if(rendering)return;const anchor=editorAnchor($('article'));const offset=readingOffset();editingSource=current;persist();reading=false;document.body.classList.remove('reading-mode');observer?.disconnect();flips.reset();$('reader').hidden=true;$('document-outline').hidden=true;$('reading-tools').hidden=true;$('edit').hidden=true;$('editor').hidden=false;$('resume').hidden=false;renderEditor();inputAt(offset);restoreEditorAnchor(editorView,anchor);};
+
+$('file').onchange=async()=>{
+ const file=$('file').files[0];if(!file)return;
+ try{
+  if(file.type==="application/pdf"||/\.pdf$/i.test(file.name))return await importPdf(file);
+  const imported=await unpackMarkdown(await file.text());
+  await snapshotTab();
+  const candidates=(await vaultFiles()).filter(r=>(r.sourceName||r.title)===file.name);
+  let prior;
+  for(const r of candidates){
+   const doc=await library.get(r.id);
+   if(doc.text===imported.text){await openVaultTab(r.id);return;}
+   if(candidates.length===1&&sameVaultText(doc.text,imported.text))prior=r;
+  }
+  await openVaultTab();editingSource=null;
+  $('input').value=imported.text;materialTitle=prior?.title||file.name;activeMaterial=undefined;
+  $('markdown').checked=imported.markdown??/\.(md|markdown)$/i.test(file.name);
+  dirty=true;queueSave();
+  await archiveMaterial({sourceName:file.name,fileId:prior?.fileId});
+  if(activeMaterial&&prior){
+   folders.files[activeMaterial]=folders.files[prior.id]||'';
+   folders.tags[activeMaterial]=materialTags(prior.id);
+   saveFolders();
+  }
+  rememberTab();renderEditor();scrollTo(0,0);status('已导入 '+file.name);
+ }catch{status('无法读取此文件。');}finally{$('file').value='';}
+};
 function toggle(event){
   if(!$('flip').checked||rendering)return;
   const button=event.target.closest('.word');if(!button||button.closest('.custom-note'))return;
@@ -167,6 +238,6 @@ function toggle(event){
 }
 $('article').addEventListener('click',toggle);$('article').addEventListener('contextmenu',toggle);
 initNotes();initEditorTools();
-$('outline').onchange=()=>{if(reading)void start(progress());};
-$('save-markdown').onclick=async()=>{const text=$('input').value;if(!text.trim()){status('没有可保存的内容。');return;}const name=(materialTitle||'学习笔记').replace(/\.(txt|markdown|md)$/i,'')+'.md';try{if(window.showSaveFilePicker){const handle=await showSaveFilePicker({suggestedName:name,types:[{description:'Markdown',accept:{'text/markdown':['.md']}}]});const stream=await handle.createWritable();await stream.write(text);await stream.close();status('Markdown 已保存。');}else{const url=URL.createObjectURL(new Blob([text],{type:'text/markdown;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),10000);status('已下载 Markdown，请保存到项目 materials 文件夹。');}}catch(error){if(error.name!=='AbortError')status('保存失败：'+error.message);}};
+$('outline').onchange=()=>{if(reading)void start(progress());else renderEditor();};
+$('save-markdown').onclick=async()=>{const text=await portableMarkdown($('input').value);if(!text.trim()){status('没有可保存的内容。');return;}const name=(materialTitle||'学习笔记').replace(/\.(txt|markdown|md)$/i,'')+'.md';try{if(window.showSaveFilePicker){const handle=await showSaveFilePicker({suggestedName:name,types:[{description:'Markdown',accept:{'text/markdown':['.md']}}]});const stream=await handle.createWritable();await stream.write(text);await stream.close();status('Markdown 已保存。');}else{const url=URL.createObjectURL(new Blob([text],{type:'text/markdown;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),10000);status('已下载 Markdown，请保存到项目 materials 文件夹。');}}catch(error){if(error.name!=='AbortError')status('保存失败：'+error.message);}};
 

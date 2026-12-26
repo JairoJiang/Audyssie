@@ -38,7 +38,7 @@ if (document.documentElement.dataset.layout === 'desktop') {
     const wasExpanded = root.classList.contains('study-expanded');
     root.classList.toggle('study-expanded', expanded);
     toggle.title = expanded ? '退出学习全屏' : '视频和字幕一起全屏';
-    toggle.querySelector('span').textContent = expanded ? '退出全屏' : '学习全屏';
+    toggle.querySelector('span').textContent = expanded ? '退出全屏' : (document.getElementById('view-text')?'全屏':'学习全屏');
     if (expanded && !wasExpanded) {
       document.querySelector('#view-text, #text-mode').click();
       document.querySelector('.transcript-cue.active, .cue.active')?.scrollIntoView({block:'center'});
@@ -50,6 +50,14 @@ if (document.documentElement.dataset.layout === 'desktop') {
     if (fallback) { fallback=false; updateStudyScreen(); return; }
     if (document.fullscreenElement === root) { await document.exitFullscreen(); return; }
     previousY = window.scrollY;
+    const frame = document.querySelector('.youtube-frame');
+    if (frame) {
+      const {width, height} = frame.getBoundingClientRect();
+      if (width && height) {
+        root.style.setProperty('--yt-original-width', width + 'px');
+        root.style.setProperty('--yt-original-ratio', width / height);
+      }
+    }
     try { await root.requestFullscreen(); }
     catch { fallback=true; updateStudyScreen(); }
   };

@@ -1,40 +1,44 @@
 Add-Type -AssemblyName System.Drawing
-$canvas = New-Object System.Drawing.Bitmap 2048,2048
-$graphics = [System.Drawing.Graphics]::FromImage($canvas)
-$graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
-$graphics.ScaleTransform(4,4)
-$graphics.Clear([System.Drawing.ColorTranslator]::FromHtml('#5865f2'))
-$white = [System.Drawing.Brushes]::White
-$pen = New-Object System.Drawing.Pen ([System.Drawing.Color]::White),28
-$pen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
-$pen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
-$headband = New-Object System.Drawing.Drawing2D.GraphicsPath
-$headband.AddLine(136,272,136,228)
-$headband.AddBezier(136,228,136,162,190,108,256,108)
-$headband.AddBezier(256,108,322,108,376,162,376,228)
-$headband.AddLine(376,228,376,272)
-$graphics.DrawPath($pen,$headband)
-foreach ($left in @(112,348)) {
-  $ear = New-Object System.Drawing.Drawing2D.GraphicsPath
-  $ear.AddArc($left,238,52,52,180,180)
-  $ear.AddArc($left,288,52,52,0,180)
-  $ear.CloseFigure()
-  $graphics.FillPath($white,$ear)
-  $ear.Dispose()
+$base = Split-Path -Parent $PSScriptRoot
+$original = [Drawing.Bitmap]::new("$PSScriptRoot/sail-source.png")
+$size = [Math]::Max($original.Width,$original.Height)
+$src = [Drawing.Bitmap]::new($size,$size)
+$canvas = [Drawing.Graphics]::FromImage($src)
+try {
+ $canvas.Clear($original.GetPixel(0,0))
+ $canvas.DrawImageUnscaled($original,[int](($size-$original.Width)/2),[int](($size-$original.Height)/2))
+} finally { $canvas.Dispose(); $original.Dispose() }
+$area = [Drawing.RectangleF]::new(0,0,$size,$size)
+$wrap = [Drawing.Imaging.ImageAttributes]::new()
+$wrap.SetWrapMode([Drawing.Drawing2D.WrapMode]::TileFlipXY)
+try {
+ foreach ($n in 64,180,192,512) {
+  $bitmap = [Drawing.Bitmap]::new($n,$n,[Drawing.Imaging.PixelFormat]::Format24bppRgb)
+  $g = [Drawing.Graphics]::FromImage($bitmap)
+  try {
+   $g.Clear([Drawing.Color]::FromArgb(20,3,25))
+   $g.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+   $g.PixelOffsetMode = [Drawing.Drawing2D.PixelOffsetMode]::Half
+   $g.DrawImage($src,[Drawing.Rectangle]::new(0,0,$n,$n),$area.X,$area.Y,$area.Width,$area.Height,[Drawing.GraphicsUnit]::Pixel,$wrap)
+   $bitmap.Save("$PSScriptRoot/sail-$n.png",[Drawing.Imaging.ImageFormat]::Png)
+  } finally { $g.Dispose(); $bitmap.Dispose() }
+ }
+} finally { $wrap.Dispose(); $src.Dispose() }
+foreach ($n in 192,512) { Copy-Item "$PSScriptRoot/sail-$n.png" "$PSScriptRoot/icon-$n.png" }
+foreach ($path in 'apple-touch-icon.png','apple-touch-icon-v2.png','icons/apple-touch-icon.png','apple-touch-icon-precomposed.png') {
+ Copy-Item "$PSScriptRoot/sail-180.png" "$base/$path"
 }
-$triangle = [System.Drawing.PointF[]]@([System.Drawing.PointF]::new(226,222),[System.Drawing.PointF]::new(226,312),[System.Drawing.PointF]::new(302,267))
-$graphics.FillPolygon($white,$triangle)
-foreach ($size in @(180,192,512)) {
-  $output = New-Object System.Drawing.Bitmap $size,$size
-  $target = [System.Drawing.Graphics]::FromImage($output)
-  $target.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-  $target.DrawImage($canvas,0,0,$size,$size)
-  $name = if ($size -eq 180) { 'apple-touch-icon.png' } else { "icon-$size.png" }
-  $output.Save((Join-Path $PSScriptRoot $name),[System.Drawing.Imaging.ImageFormat]::Png)
-  $target.Dispose()
-  $output.Dispose()
+$png = [IO.File]::ReadAllBytes("$PSScriptRoot/sail-64.png")
+$ico = [IO.BinaryWriter]::new([IO.File]::Create("$base/favicon.ico"))
+try {
+ $ico.Write([byte[]](0,0,1,0,1,0,64,64,0,0,1,0,32,0))
+ $ico.Write([int]$png.Length); $ico.Write([int]22); $ico.Write($png)
+} finally { $ico.Dispose() }
+$data = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PSScriptRoot/sail-512.png"))
+[IO.File]::WriteAllText("$PSScriptRoot/logo.svg",'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><image width="512" height="512" href="data:image/png;base64,'+$data+'"/></svg>')
+foreach ($folder in "$base/flow-reader","$base/../audyssie-local/flow-reader/public") {
+ if (Test-Path -LiteralPath $folder) {
+  Copy-Item "$PSScriptRoot/logo.svg" "$folder/flow-icon.svg"
+  foreach ($n in 64,180) { Copy-Item "$PSScriptRoot/sail-$n.png" "$folder/sail-$n.png" }
+ }
 }
-$headband.Dispose()
-$pen.Dispose()
-$graphics.Dispose()
-$canvas.Dispose()

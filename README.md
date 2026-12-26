@@ -8,7 +8,7 @@
 - 小视频下方的 ⛶ 进入网页播放器全屏。底部显示整段进度条与所有时间标记，密集标记错层并可在标记区域滚动。点击标记跳转、暂停并打开笔记框。
 - 全屏中仍支持空格播放 / 暂停、+ 添加标记、← / → 单跳、Ctrl+← / Ctrl+→ 双跳以及自定义快捷键。输入笔记时不会触发播放快捷键。⛶ 或浏览器 Esc 退出全屏；系统保留的组合键可能优先被系统处理。
 - 视频沿用现有本地材料库、播放进度、标记和笔记保存功能。音频仍使用原来的单栏时间轴。移动端隐藏“快捷键”菜单入口。
-- 统一图标采用紫蓝色底与白色耳机 / 播放符号，为原创矢量设计。icons/logo.svg 用于浏览器标签页；icons/apple-touch-icon.png 用于 iPhone 主屏幕；192px / 512px PNG 用于 Web App 图标。已安装的旧入口可能缓存图标，需要重新添加主屏幕入口才能更新（先确认本地记录，避免清除网站数据）。
+- 图标原图位于 icons/sail-source.png。运行 icons/build-icons.ps1 可生成浏览器、iPhone 和 Web App 使用的方形图标。已安装的入口可能保留旧图标，请先备份学习记录，再尝试重新添加主屏幕入口。
 - 新增 video.js 与整个 icons 文件夹均需上传。icons/build-icons.ps1 仅供重新生成 PNG，网站运行不依赖它。
 
 实现参考：[MDN 全屏 API](https://developer.mozilla.org/en-US/docs/Web/API/Element/requestFullscreen)、[视频尺寸识别](https://developer.mozilla.org/en-US/docs/Web/API/HTMLVideoElement/videoWidth)。

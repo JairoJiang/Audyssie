@@ -6,13 +6,15 @@ function updateToc(){
  if(!headings.length)list.textContent='暂无标题（使用 #、##、###）';
 }
 function initEditorTools(){
- const input=document.getElementById('input'),hint=document.getElementById('line-role'),preview=document.getElementById('card-preview');let timer;
- function role(){const line=input.value.slice(0,input.selectionStart).split('\n').at(-1);hint.textContent=/^\s{2,}|^\t/.test(line)?'当前行：背面笔记':/^[-+*]\s/.test(line)?'当前行：正面短语':/^#{1,6}\s/.test(line)?'当前行：标题':'当前行：普通 Markdown';}
- function refresh(){role();preview.replaceChildren();let count=0;for(const block of outlineBlocks(input.value)){if(block.back===undefined)continue;if(++count>100)break;const row=document.createElement('div');row.className='card-preview-row';for(const [label,text] of [['正面',block.text],['背面',block.back]]){const cell=document.createElement('div'),title=document.createElement('small'),body=document.createElement('div');title.textContent=label;body.textContent=text;cell.append(title,body);row.append(cell);}preview.append(row);}if(!count)preview.textContent='一级列表写短语，下一行缩进两个空格后写笔记。';}
- input.addEventListener('input',()=>{role();clearTimeout(timer);if(document.getElementById('preview-toggle').open)timer=setTimeout(refresh,200);});for(const event of ['click','keyup','select'])input.addEventListener(event,role);
- document.getElementById('preview-toggle').addEventListener('toggle',refresh);
- function highlight(){const start=input.selectionStart,end=input.selectionEnd;if(start===end){hint.textContent='先选中要高亮的文字，再按 Ctrl + Shift + H';return;}const selection=input.value.slice(start,end);input.setRangeText('=='+selection+'==',start,end,'select');document.getElementById('markdown').checked=true;input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();}
- input.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.shiftKey&&event.code==='KeyH'){event.preventDefault();highlight();}});
- document.getElementById('highlight-text').onmousedown=event=>event.preventDefault();document.getElementById('highlight-text').onclick=highlight;
- refresh();
+ const input=$('input');
+ $('highlight-text').onclick=()=>{
+  const a=input.selectionStart,b=input.selectionEnd;
+  if(a===b)return;
+  input.setRangeText('=='+input.value.slice(a,b)+'==',a,b,'select');
+  $('markdown').checked=true;input.dispatchEvent(new Event('input',{bubbles:true}));
+  void editSourceMeaning(a);
+ };
+ input.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.code==='KeyH'){e.preventDefault();$('highlight-text').click();}
+ });
 }

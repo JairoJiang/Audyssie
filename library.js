@@ -113,6 +113,24 @@ element("library-open").addEventListener("click", async () => {
         catch (error) { element("library-message").textContent = error.message; }
         finally { button.disabled = false; }
       });
+      if(document.documentElement.dataset.layout==="desktop"){
+        button.addEventListener("contextmenu",async event=>{
+          event.preventDefault();
+          if(!confirm("从历史材料删除「"+info.name+"」和浏览器中的媒体副本？原文件、标记和笔记会保留。"))return;
+          button.disabled=true;
+          try {
+            await libraryTransaction(["history","files","preferences"],"readwrite",tx=>{
+              tx.objectStore("history").delete(info.key);
+              tx.objectStore("files").delete(info.key);
+              const prefs=tx.objectStore("preferences");
+              const last=prefs.get("lastMaterial");
+              last.onsuccess=()=>{if(last.result===info.key)prefs.delete("lastMaterial");};
+            });
+            button.remove();
+            if(!element("library-list").childElementCount)element("library-message").textContent="还没有材料，请先导入音频。";
+          }catch{button.disabled=false;element("library-message").textContent="删除失败，请重试。";}
+        });
+      }
       element("library-list").append(button);
     });
   } catch {

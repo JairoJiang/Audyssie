@@ -59,3 +59,194 @@ article mark.markdown-note-open .markdown-note-back {
  display:flex; align-items:safe center; justify-content:center;
  white-space:pre-wrap; text-align:center;
 }
+.section-filter {display:block;max-width:100%;margin:6px 0 10px;padding:5px 9px;font-size:13px}
+#toc-list a[hidden],.dictionary-edit-row[hidden]{display:none!important}
+label:has(#flip){display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+header #flip[type=checkbox]{appearance:none;width:32px;height:18px;border-radius:12px;background:#88938e;cursor:pointer;position:relative;margin:0}
+header #flip[type=checkbox]:checked{background:#10b981;box-shadow:0 0 0 2px #10b98130,0 0 8px #10b98155}
+#flip::before{content:"";position:absolute;left:3px;top:3px;width:12px;height:12px;background:white;border-radius:50%}
+#flip:checked::before{left:17px}
+#toc-list a[draggable=true]{cursor:grab}
+#toc-list a[data-drop-edge=before]{box-shadow:inset 0 3px #24bd85}
+#toc-list a[data-drop-edge=after]{box-shadow:inset 0 -3px #24bd85}
+body.moving-section .top-actions button:first-child{outline:2px dashed #24bd85;outline-offset:2px}
+.top-actions button[data-drop-edge=new]{background:#167455;color:white}
+header:has(.vault-tabs){flex-wrap:wrap}
+.vault-tabs{display:flex;flex:1 0 100%;min-width:0;overflow:auto;gap:5px;padding:3px 0}
+.vault-tabs>div{display:flex;align-items:center;border-radius:7px;background:var(--bg)}
+.vault-tabs button{border:0;background:none;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 8px}
+.vault-tabs .chosen,.vault-tree .chosen{background:#40997830;box-shadow:inset 0 -2px #38a47c}
+#history-dialog{width:min(900px,94vw)}
+.vault-grid{display:grid;grid-template-columns:minmax(130px,25%) minmax(0,1fr);gap:14px}
+.vault-tree{overflow:auto;max-height:56vh;border-right:1px solid var(--line);padding-right:8px}
+.vault-tree button{display:block;width:100%;text-align:left;border:none;overflow-wrap:anywhere}
+.history-result select{max-width:28%}
+.history-result .history-item{overflow-wrap:anywhere}
+.flow-dictionary-entry small{grid-column:1/-1;color:var(--muted)}
+.highlight-note-editor textarea,#note-body{resize:none;font-family:inherit;font-size:18px;line-height:1.6;padding:12px}
+.highlight-note-editor button,.export-choice button{margin:8px;padding:8px 16px}
+.highlight-note-editor button:last-child{background:#176454;color:white}
+.notes-highlight .custom-note,article mark:not(.highlight-removed),.outline-row:not(.highlight-removed) .outline-card{background:#f5df8980;color:inherit;border-radius:4px}
+article mark.markdown-note-open{color:transparent}
+#article .custom-note.note-open .note-back,#article mark.markdown-note-open .markdown-note-back{background:#e5e7eb;color:#27332f}
+.export-choice{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px}
+.export-choice small{display:block}
+#history-dialog .history-heading{justify-content:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:10px}
+#history-close{margin-left:auto}
+.vault-backup{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.vault-status:not(:empty){display:block;margin-bottom:8px;color:var(--muted);overflow-wrap:anywhere}
+.vault-backup small{flex-basis:100%;overflow-wrap:anywhere;color:var(--muted)}
+.vault-backup button:first-child{background:#176454;color:white}
+.vault-backup [hidden]{display:none!important}
+
+#history-dialog[open]{display:flex;flex-direction:column;height:75vh;max-height:75vh;box-sizing:border-box;overflow:hidden}
+#history-dialog .vault-grid{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}
+#history-dialog .vault-tree,#history-list{overflow:auto;min-height:0;max-height:none;overscroll-behavior:contain;scrollbar-gutter:stable}
+#history-dialog .vault-status{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;flex-shrink:0}
+.vault-select{display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}
+#history-dialog input[type=checkbox]{accent-color:#188462;width:17px;height:17px;flex:0 0 17px;margin:0 3px;cursor:pointer}
+.history-result.vault-selected{background:#40997824;border-radius:9px}
+.vault-selected .history-item{background:transparent}
+#history-dialog .vault-context{position:fixed;z-index:20;background:var(--bg);color:var(--ink);padding:10px 18px;border:1px solid var(--line);border-radius:9px;box-shadow:0 4px 22px #0003}
+#history-dialog .vault-context{padding:5px}
+.vault-context button:not([hidden]){display:block;width:100%;border:none;text-align:left}
+.vault-context button:hover,.folder-line button:hover{background:#40997822}
+.vault-context button:last-child{color:#cf5144}
+.vault-tree .folder-line{display:flex;align-items:center}
+.vault-tree .folder-line button:first-child{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.vault-tree .folder-line button:last-child{width:auto;padding:5px;color:var(--muted)}
+.vault-tree button.drop-folder{background:#40997844;box-shadow:inset 0 0 0 2px #38a47c}
+.history-search select{max-width:26%}
+.history-item strong{cursor:grab}
+.history-item strong:active{cursor:grabbing}
+#history-dialog .vault-context[hidden]{display:none}
+@media(max-height:480px){#history-dialog[open]{height:94vh;max-height:94vh;padding:10px;overflow:auto}#history-dialog .vault-grid{min-height:110px}}
+/* Keep the same click target while the two faces swap. */
+#article .custom-note .note-front,#article .custom-note .note-back{pointer-events:none}
+
+/* Text layer geometry from PDF.js (Apache 2.0, pdfjs/LICENSE) */
+.textLayer{
+  position:absolute;
+  text-align:initial;
+  inset:0;
+  overflow:clip;
+  opacity:1;
+  line-height:1;
+  -webkit-text-size-adjust:none;
+     -moz-text-size-adjust:none;
+          text-size-adjust:none;
+  forced-color-adjust:none;
+  transform-origin:0 0;
+  caret-color:CanvasText;
+  z-index:0;
+}
+
+.textLayer.highlighting{
+    touch-action:none;
+  }
+
+.textLayer :is(span,br){
+    color:transparent;
+    position:absolute;
+    white-space:pre;
+    cursor:text;
+    transform-origin:0% 0%;
+  }
+
+.textLayer  > :not(.markedContent),.textLayer .markedContent span:not(.markedContent){
+    z-index:1;
+  }
+
+.textLayer span.markedContent{
+    top:0;
+    height:0;
+  }
+
+.textLayer span[role="img"]{
+    -webkit-user-select:none;
+       -moz-user-select:none;
+            user-select:none;
+    cursor:default;
+  }
+
+body.pdf-mode #save-markdown,body.pdf-mode #start,body.pdf-mode #edit,body.pdf-mode #document-outline,body.pdf-mode #reader,body.pdf-mode #reading-tools,body.pdf-mode #editor{display:none!important}
+body.pdf-mode main{width:96%;max-width:none;margin:0 auto;padding:0}
+.pdf-bar{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;padding:8px;background:var(--bg)}
+.pdf-bar input{width:65px;padding:6px;text-align:center;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px}
+.pdf-bar button[aria-pressed=true]{background:#176454;color:white}
+.pdf-bar small{color:var(--muted)}
+.pdf-scroll{height:calc(100dvh - 205px);min-height:260px;overflow:auto;position:relative;background:#87958e22;overscroll-behavior:contain}
+.pdf-page{position:relative;margin:12px auto;background:white;box-shadow:0 2px 9px #0002}
+.pdf-page canvas{width:100%;height:100%;display:block}
+.pdf-page .textLayer span::selection{background:#4c96e055;color:transparent}
+.pdf-draw{touch-action:none;cursor:crosshair;user-select:none}
+.pdf-draw .textLayer{pointer-events:none}
+.pdf-marks{position:absolute;inset:0;pointer-events:none}
+.pdf-page .pdf-hit{position:absolute;pointer-events:auto;padding:0;min-width:0;min-height:0;border:0;border-radius:2px;background:#ffd32266;cursor:pointer}
+.pdf-page .pdf-hit:hover{background:#ffd32299}
+.pdf-flip{position:absolute;display:flex;z-index:4;max-width:min(420px,80%);max-height:180px;overflow:auto;background:var(--panel);border-radius:9px;box-shadow:0 3px 20px #0003}
+.pdf-flip button{white-space:pre-wrap;overflow-wrap:anywhere}
+.pdf-thumb{display:block;max-width:100%;max-height:135px;object-fit:contain;margin:6px auto}
+.pdf-note textarea{width:100%;min-height:120px;display:block;margin:12px 0}
+.pdf-note strong{white-space:pre-wrap;overflow-wrap:anywhere}
+.pdf-scroll{scrollbar-gutter:stable}
+.pdf-page::before{content:attr(data-page);position:absolute;left:50%;top:45%;font:18px system-ui;color:#999}
+.pdf-page canvas{position:relative}
+body:has(#pdf-pane.wide-view){overflow:hidden}
+#pdf-pane.wide-view{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;background:var(--bg)}
+#pdf-pane.wide-view .pdf-scroll{height:auto;flex:1;min-height:0}
+#pdf-pane.wide-view .pdf-bar{flex:none}
+dialog.flow-dictionary-dialog.wide-view[open]{display:flex;flex-direction:column;box-sizing:border-box;inset:0;margin:0;width:100vw;height:100dvh;max-width:100vw;max-height:100dvh;border:none;border-radius:0;padding:clamp(12px,3vw,44px)}
+.wide-view .flow-dictionary-list{flex:1;min-height:0;max-height:none}
+.flow-dictionary-dialog .history-heading{flex-wrap:wrap;gap:8px}
+.flow-dictionary-entry img.pdf-thumb{cursor:zoom-in;border-radius:4px;max-height:170px}
+.wide-view .flow-dictionary-entry img.pdf-thumb{max-height:270px}
+.pdf-image-preview{box-sizing:border-box;width:min(92vw,1400px);max-width:96vw;max-height:95vh;background:var(--panel)}
+.pdf-image-preview::backdrop{background:#070e19bd}
+.pdf-image-preview .pdf-thumb{width:100%;height:68vh;max-height:68vh;object-fit:contain;cursor:zoom-out}
+.pdf-image-preview div:last-child{white-space:pre-wrap;overflow-wrap:anywhere}
+.wide-icon{display:inline-flex;align-items:center;justify-content:center;padding:7px;line-height:1;flex-shrink:0}
+.wide-icon svg{display:block}
+body.pdf-mode #markdown-wide{display:none}
+body.wide-view header .vault-tabs,body.wide-view header .brand,body.wide-view header .file-button,body.wide-view #history-open,body.wide-view #save-markdown,body.wide-view main>details,body.wide-view #dict-info{display:none}
+body.wide-view main{width:96%;max-width:96%;margin:0 auto}
+body.wide-view #input{width:100%;height:calc(100dvh - 190px);min-height:230px;box-sizing:border-box}
+body.wide-view #reader{margin:0 auto;max-width:1200px}
+.word-tools,.word-tools label{display:flex;align-items:center;gap:8px}
+.word-tools{margin:6px 0;flex-shrink:0}
+.word-tools input,.dictionary-edit-row input.word-check{width:16px;height:16px;flex:0 0 16px;accent-color:#188462;cursor:pointer}
+.word-tools button:disabled{opacity:.5;cursor:default}
+.dictionary-edit-row:has(.word-check:checked){background:#40997822}
+.dictionary-edit-row .word-delete{font-size:21px;padding:4px 10px;border:none;background:transparent;color:var(--muted)}
+.dictionary-edit-row .word-delete:hover{color:#cd4343;background:#cd434314}
+.pdf-body{display:flex;min-height:0}
+.pdf-body .pdf-scroll{flex:1;min-width:0}
+#pdf-pane.wide-view .pdf-body{flex:1}
+.pdf-bookmarks{width:clamp(200px,23vw,340px);padding:12px;box-sizing:border-box;border-right:1px solid var(--line);overflow:auto;max-height:calc(100dvh - 205px)}
+#pdf-pane.wide-view .pdf-bookmarks{max-height:none}
+.pdf-bookmarks>div{margin-top:14px;font-size:14px;color:var(--muted)}
+.pdf-book-line{display:flex;gap:4px;align-items:center;border-radius:6px}
+.pdf-book-line.current{background:#40997825}
+.pdf-book-line button{background:transparent;border:none;padding:6px 4px}
+.pdf-book-line>:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.pdf-book-line input{padding:6px 3px;background:var(--panel);color:var(--ink);border:1px solid #409978}
+.pdf-book-line button:focus-visible{outline:2px solid #409978}
+.pdf-zoom{position:relative}
+.pdf-zoom-popup:not([hidden]){position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:22;display:flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--line);padding:8px;box-shadow:0 6px 18px #0002;border-radius:10px}
+.pdf-zoom-popup input[type=range]{width:125px;accent-color:#188462}
+
+/* One column per document, regardless of title length. */
+header .vault-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);width:100%;padding-inline:0;overflow:hidden}
+.vault-tabs>div{min-width:0;overflow:hidden}
+.vault-tabs>div>button:first-child,.vault-tabs>div>input{flex:1;min-width:0;max-width:none;text-align:center}
+.vault-tabs>div>button:last-child{flex:none}
+#editor #input,#editor #resume,#editor #highlight-text{display:none!important}
+#editor #live-editor{min-height:35vh;cursor:text}
+#live-editor .paragraph{content-visibility:visible}
+#live-editor .outline-card{font:inherit;cursor:text}
+#live-editor .editing-line{width:100%;max-width:100%;content-visibility:visible}
+#live-editor .live-line{display:block;box-sizing:border-box;width:100%;max-width:none;height:auto;min-height:1lh;font:inherit;letter-spacing:inherit;line-height:inherit;text-align:inherit;tab-size:inherit;color:inherit;background:none;margin:0;border:none;outline:0;padding:0;resize:none;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere}
+body.wide-view #editor{max-width:1200px;margin:0 auto}
+@media(min-width:1100px){
+ body:has(#editor:not([hidden])):has(#document-outline:not([hidden])) main{max-width:calc(100% - 280px)}
+}

@@ -56,3 +56,22 @@ html[data-theme="night"] #open:hover { background:#3b705f; }
 .youtube-full-link .link-row { display:flex; align-items:center; gap:8px; }
 .youtube-full-link button { color:inherit; font-size:14px; padding:8px 4px; white-space:nowrap; }
 .youtube-full-link .link-row button:first-child { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; text-align:left; }
+
+/* Keep the original player size, reserving extra column width if needed. */
+html.study-expanded.has-video body main:has(#youtube-study-panel) {
+  grid-template-columns: min(70vw, max(33.333333%, var(--yt-original-width, 0px))) minmax(0, 1fr) !important;
+}
+html.study-expanded .video {
+  container-type: size;
+  align-items: center;
+  justify-content: center;
+}
+html.study-expanded .youtube-frame {
+  flex: none;
+  width: min(100%, var(--yt-original-width, 100%), calc(100cqh * var(--yt-original-ratio, 1.77777778)));
+  height: auto;
+  aspect-ratio: var(--yt-original-ratio, 1.77777778);
+}
+html.study-expanded .youtube-frame iframe { position:absolute; inset:0; }
+html.study-expanded .youtube-frame { position:relative; }
+html.study-expanded .video #status { position:absolute; bottom:0; }
